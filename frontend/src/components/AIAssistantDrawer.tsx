@@ -88,26 +88,104 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
       // Backend temporarily offline, seamlessly fallback
     }
 
-    // 2. Intelligent contextual response with source citation
+    // 2. Intelligent contextual response with comprehensive subject knowledge
     setTimeout(() => {
       let reply = '';
       let source = '';
 
       const lower = query.toLowerCase();
-      if (lower.includes('spear') || lower.includes('phishing')) {
-        reply =
-          'In 2026, spear phishing leverages synthetic voice cloning and executive pretexting. Top indicators include unusual urgency, subtle domain misspellings, and unexpected QR codes (quishing) in invoices.';
-        source = 'Lesson 1.1 — Recognizing Spear Phishing & AI Spoofs (Threat Hygiene SOP)';
+
+      // OS
+      if (lower.includes('virtual memory') || lower.includes('paging') || lower.includes('thrashing') || lower.includes('page fault')) {
+        reply = 'Virtual Memory maps virtual process addresses to physical frames via the MMU and page tables. When a page isn\'t in RAM, a Page Fault trap swaps it in from swap disk. Thrashing occurs when continuous page swapping degrades CPU throughput.';
+        source = `${courseTitle} — Memory Architecture & Paging`;
+      } else if (lower.includes('process') && lower.includes('thread')) {
+        reply = 'A Process is an isolated program execution unit with dedicated memory, while a Thread is a lightweight sub-unit sharing the process address space and heap with its own stack and registers.';
+        source = `${courseTitle} — Process & Concurrency Architecture`;
+      } else if (lower.includes('deadlock') || lower.includes('banker') || lower.includes('mutex') || lower.includes('semaphore')) {
+        reply = 'Deadlocks require 4 Coffman conditions: Mutual Exclusion, Hold & Wait, No Preemption, and Circular Wait. They can be avoided using Banker\'s Algorithm. Mutex enforces thread ownership, whereas Semaphores signal resource availability via counters.';
+        source = `${courseTitle} — Synchronization & Deadlock Defense`;
+      } else if (lower.includes('os') || lower.includes('operating system') || lower.includes('kernel') || lower.includes('scheduling')) {
+        reply = 'An Operating System acts as the core software layer bridging hardware and applications. The Kernel manages CPU scheduling, virtual memory, disk I/O, and privilege rings via system calls like fork, exec, and read.';
+        source = `${courseTitle} — Kernel Foundations & Architecture`;
+      }
+      // DSA
+      else if (lower.includes('dijkstra') || lower.includes('shortest path') || lower.includes('graph')) {
+        reply = 'Dijkstra\'s algorithm calculates single-source shortest paths on weighted graphs with non-negative edges using a min-heap in O((V + E) log V). For negative weights, Bellman-Ford (O(V*E)) is required to detect negative cycles.';
+        source = `${courseTitle} — Graph Algorithms & Shortest Path Traversal`;
+      } else if (lower.includes('binary search') || lower.includes('sliding window') || lower.includes('two pointer')) {
+        reply = 'Binary Search achieves O(log n) efficiency on sorted arrays by repeatedly halving the search space. Sliding Window optimizes subarray problems from O(n²) to O(n) by maintaining dynamic boundary pointers.';
+        source = `${courseTitle} — Algorithmic Patterns & Optimization`;
+      } else if (lower.includes('dynamic programming') || lower.includes('dp') || lower.includes('memoization')) {
+        reply = 'Dynamic Programming solves optimization problems with overlapping subproblems. Top-down uses recursion with memoization, while bottom-up uses iterative tabulation to avoid recursion overhead (e.g. 0/1 Knapsack, LCS).';
+        source = `${courseTitle} — Advanced Dynamic Programming Masterclass`;
+      } else if (lower.includes('dsa') || lower.includes('tree') || lower.includes('linked list') || lower.includes('stack') || lower.includes('queue')) {
+        reply = 'Data Structures organize data for optimal access and updates. Fundamental linear structures (arrays, linked lists, stacks, queues) pair with hierarchical structures (BST, AVL trees, Heaps) evaluated with Big-O time and space complexity.';
+        source = `${courseTitle} — Fundamentals & Problem Solving`;
+      }
+      // Networking
+      else if (lower.includes('3-way') || lower.includes('handshake') || lower.includes('syn')) {
+        reply = 'The TCP 3-Way Handshake establishes a reliable stream: 1) Client sends SYN with seq X. 2) Server replies SYN-ACK with ack X+1 and seq Y. 3) Client returns ACK with ack Y+1, completing the connection.';
+        source = `${courseTitle} — Transport Layer & TCP Protocols`;
+      } else if (lower.includes('osi') || lower.includes('7 layer')) {
+        reply = 'The OSI 7 Layers are: 1. Physical, 2. Data Link (MAC), 3. Network (IP), 4. Transport (TCP/UDP), 5. Session, 6. Presentation (SSL/TLS), and 7. Application (HTTP, DNS).';
+        source = `${courseTitle} — OSI & Network Architecture`;
+      } else if (lower.includes('tcp') && lower.includes('udp')) {
+        reply = 'TCP is connection-oriented, ordered, and reliable with flow/congestion control. UDP is connectionless, lightweight, and low-latency without retransmissions—ideal for real-time video, VoIP, and gaming.';
+        source = `${courseTitle} — TCP vs UDP Comparison`;
+      } else if (lower.includes('dns') || lower.includes('subnet') || lower.includes('cidr') || lower.includes('networking')) {
+        reply = 'Computer Networking coordinates distributed nodes over TCP/IP. DNS resolves hostnames to IPs via recursive resolvers, while CIDR subnetting segments broadcast domains. Modern web uses HTTP/3 running over UDP QUIC.';
+        source = `${courseTitle} — Enterprise Networking & Modern Web Protocols`;
+      }
+      // Linux
+      else if (lower.includes('chmod') || lower.includes('chown') || lower.includes('permission')) {
+        reply = 'Linux permissions apply to User (u), Group (g), and Others (o) using Read (4), Write (2), and Execute (1). `chmod 755 file.sh` grants rwx to owner and r-x to others. `chown user:group file` changes ownership.';
+        source = `${courseTitle} — File Permissions & Security Controls`;
+      } else if (lower.includes('systemd') || lower.includes('systemctl') || lower.includes('grep') || lower.includes('sed') || lower.includes('awk') || lower.includes('linux') || lower.includes('bash')) {
+        reply = 'Linux sysadmin workflows use `systemctl` for daemon management, pipelines `|` with text stream tools (`grep` for pattern search, `sed` for stream replacement, `awk` for columnar parsing), and bash scripting for automation.';
+        source = `${courseTitle} — Bash Scripting & Sysadmin Operations`;
+      }
+      // Data Analytics
+      else if (lower.includes('join') || (lower.includes('sql') && lower.includes('select'))) {
+        reply = 'SQL Joins combine data across tables: INNER JOIN returns matching rows; LEFT JOIN keeps all left rows with matched right rows; FULL OUTER JOIN keeps rows when matches exist in either table. Window functions like ROW_NUMBER compute ranked metrics.';
+        source = `${courseTitle} — SQL Data Warehousing & Joins`;
+      } else if (lower.includes('pandas') || lower.includes('data analyst') || lower.includes('power bi') || lower.includes('tableau') || lower.includes('analytics')) {
+        reply = 'Data Analytics pipelines use Python Pandas for DataFrame transformations and cleaning, NumPy for vector arrays, and Power BI / Tableau for interactive stakeholder KPI dashboards and trend visualizations.';
+        source = `${courseTitle} — Python Data Science & Business Intelligence`;
+      }
+      // System Design
+      else if (lower.includes('cap theorem') || lower.includes('acid') || lower.includes('base')) {
+        reply = 'The CAP Theorem proves a distributed system under network partitions can guarantee at most two of: Consistency, Availability, and Partition Tolerance. Since network partitions cannot be prevented, systems choose CP or AP.';
+        source = `${courseTitle} — Distributed Consensus & CAP Trade-offs`;
+      } else if (lower.includes('system design') || lower.includes('sharding') || lower.includes('caching') || lower.includes('kafka') || lower.includes('load balancer')) {
+        reply = 'High-scale System Design achieves resilience via horizontal scaling, Layer 4/7 Load Balancers, Redis caching (Cache-Aside), Apache Kafka message queues for asynchronous decoupling, and consistent hashing database sharding.';
+        source = `${courseTitle} — Scalable Microservices Architecture`;
+      }
+      // MERN & Web/Mobile
+      else if (lower.includes('mern') || lower.includes('react') || lower.includes('node') || lower.includes('express') || lower.includes('mongodb')) {
+        reply = 'The MERN stack combines MongoDB (document database), Express.js (REST API backend framework), React 19 (declarative component UI with Server Actions & hooks), and Node.js (asynchronous non-blocking event runtime).';
+        source = `${courseTitle} — Modern Enterprise Web Architecture`;
+      } else if (lower.includes('react native') || lower.includes('mobile app') || lower.includes('app developer') || lower.includes('expo')) {
+        reply = 'Web & Mobile App development pairs React 19 for responsive cross-browser web apps with React Native / Expo for native iOS and Android apps using shared TypeScript logic and native platform bridges.';
+        source = `${courseTitle} — Cross-Platform Development`;
+      }
+      // Gen AI
+      else if (lower.includes('rag') || lower.includes('retrieval augmented')) {
+        reply = 'Retrieval-Augmented Generation (RAG) grounds LLMs in enterprise data by converting text into vector embeddings, querying a Vector DB (Pinecone, ChromaDB) via cosine similarity, and injecting relevant context into prompts to stop hallucinations.';
+        source = `${courseTitle} — Enterprise RAG & Vector Embeddings`;
+      } else if (lower.includes('gen ai') || lower.includes('generative ai') || lower.includes('llm') || lower.includes('transformer') || lower.includes('prompt')) {
+        reply = 'Generative AI utilizes Transformer models with multi-head self-attention mechanisms. Gemini 3.8 models provide multimodal comprehension (text, code, audio, video). Best practices include structured JSON outputs and agentic tool-calling.';
+        source = `${courseTitle} — LLM Engineering & Autonomous Agents`;
+      }
+      // Cybersecurity
+      else if (lower.includes('spear') || lower.includes('phishing')) {
+        reply = 'In 2026, spear phishing leverages synthetic voice cloning and executive pretexting. Top indicators include unusual urgency, subtle domain misspellings, and unexpected QR codes (quishing) in invoices.';
+        source = 'Threat Hygiene & Incident Response SOP';
       } else if (lower.includes('fido') || lower.includes('mfa') || lower.includes('sms')) {
-        reply =
-          'Hardware Security Keys (FIDO2 / WebAuthn) are immune to adversary-in-the-middle attacks because they are cryptographically bound to the authentic domain URL. SMS OTPs can be intercepted via SIM-swapping or reverse proxies.';
-        source = 'Lesson 1.2 — Multi-Factor Authentication & Device Hygiene';
-      } else if (lower.includes('ceo') || lower.includes('wire') || lower.includes('transfer')) {
-        reply =
-          'Never execute financial requests received via chat or external messaging. Corporate security compliance mandates out-of-band verification through internal enterprise communication channels and standard approvals.';
-        source = 'Module 2 — Corporate Incident & Financial Verification Standard';
+        reply = 'Hardware Security Keys (FIDO2 / WebAuthn) are immune to adversary-in-the-middle attacks because they are cryptographically bound to the authentic domain URL. SMS OTPs can be intercepted via SIM-swapping or reverse proxies.';
+        source = 'Authentication & Device Hygiene Standard';
       } else {
-        reply = `Based on "${courseTitle}", ensure you apply strict verification protocols, complete hands-on terminal labs, and verify code quality before project defense.`;
+        reply = `Based on "${courseTitle}", complete each module's lessons and quizzes to validate practical mastery. Follow clean coding standards, review terminal logs, and consult mentor Shekanna H (+91 7022615394).`;
         source = `Course Syllabus — ${currentLessonTitle || 'Core Curriculum'}`;
       }
 

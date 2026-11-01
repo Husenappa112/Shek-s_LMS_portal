@@ -18,7 +18,7 @@ import type {
 import {
   DEMO_USERS,
   INITIAL_COURSES,
-  INITIAL_ENROLLMENT,
+  INITIAL_ENROLLMENTS,
   INITIAL_GAMIFICATION,
   INITIAL_INTERVIEWS,
   INITIAL_EXAMS,
@@ -31,10 +31,23 @@ import {
 } from '../data/mockData';
 
 export type ActiveNavTab = 'home' | 'courses' | 'projects' | 'about' | 'contact' | 'portal' | 'register' | 'login';
+export type PortalSubTab =
+  | 'overview'
+  | 'courses'
+  | 'quiz'
+  | 'interviews'
+  | 'exams'
+  | 'projects'
+  | 'certificates'
+  | 'simulation'
+  | 'catalog';
 
 interface AppContextType {
   activeNavTab: ActiveNavTab;
   setActiveNavTab: (tab: ActiveNavTab) => void;
+  portalSubTab: PortalSubTab;
+  setPortalSubTab: (tab: PortalSubTab) => void;
+  navigateToLearnerPortal: (tab?: PortalSubTab) => void;
   isLoggedIn: boolean;
   currentUser: User | null;
   currentRole: UserRole;
@@ -80,12 +93,13 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [activeNavTab, setActiveNavTab] = useState<ActiveNavTab>('home');
+  const [portalSubTab, setPortalSubTab] = useState<PortalSubTab>('overview');
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [currentRole, setCurrentRole] = useState<UserRole>('LEARNER');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
   const [registrations, setRegistrations] = useState<CourseRegistration[]>(INITIAL_REGISTRATIONS);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([INITIAL_ENROLLMENT]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>(INITIAL_ENROLLMENTS);
   const [gamification, setGamification] = useState<GamificationProfile>(INITIAL_GAMIFICATION);
   const [interviews] = useState<InterviewSchedule[]>(INITIAL_INTERVIEWS);
   const [exams] = useState<ScheduledExam[]>(INITIAL_EXAMS);
@@ -96,6 +110,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [discussions, setDiscussions] = useState<CourseDiscussion[]>(INITIAL_DISCUSSIONS);
   const [activeCoursePlayerId, setActiveCoursePlayerId] = useState<string | null>(null);
   const [authModalType, setAuthModalType] = useState<'login' | 'signup' | null>(null);
+
+  const navigateToLearnerPortal = (tab: PortalSubTab = 'overview') => {
+    if (!isLoggedIn) {
+      setIsLoggedIn(true);
+      setCurrentUser(DEMO_USERS.LEARNER);
+      setCurrentRole('LEARNER');
+    }
+    setPortalSubTab(tab);
+    setActiveCoursePlayerId(null);
+    setActiveNavTab('portal');
+  };
 
   const switchRole = (role: UserRole) => {
     setCurrentRole(role);
@@ -272,6 +297,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         const completedSet = new Set(enr.completedLessons);
         if (isCompleted) {
           completedSet.add(lessonId);
+        } else {
+          completedSet.delete(lessonId);
         }
 
         const totalLessons = enr.course.modules.flatMap((m) => m.lessons).length;
@@ -317,6 +344,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       value={{
         activeNavTab,
         setActiveNavTab,
+        portalSubTab,
+        setPortalSubTab,
+        navigateToLearnerPortal,
         isLoggedIn,
         currentUser,
         currentRole,

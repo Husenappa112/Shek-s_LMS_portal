@@ -16,6 +16,11 @@ import {
   X,
   Bell,
   CheckCheck,
+  Search,
+  Calendar,
+  Video,
+  BookOpen,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -35,11 +40,24 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
     notifications,
     markNotificationAsRead,
     clearAllNotifications,
+    courses,
+    setActiveCoursePlayerId,
+    portalSubTab,
+    navigateToLearnerPortal,
   } = useApp();
 
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const filteredNavCourses = courses.filter((c) =>
+    c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.modules.some((m) => m.title.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -102,48 +120,226 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
             </div>
           </div>
 
-          {/* Center Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1">
-            {navLinks.map((link) => (
+          {/* Center Navigation Links & Quick Search Bar */}
+          <div className="hidden lg:flex items-center gap-2 flex-1 max-w-xl mx-4">
+            {/* Global Search Bar */}
+            <div className="relative flex-1">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  onFocus={() => setSearchOpen(true)}
+                  placeholder="Search courses, OS, DSA, Linux, quizzes, exams... (Ctrl+K)"
+                  className="w-full pl-9 pr-14 py-1.5 text-xs rounded-xl bg-slate-100 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-slate-800 placeholder-slate-400"
+                />
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded">
+                  ⌘K
+                </span>
+              </div>
+
+              {/* Live Search Palette Dropdown */}
+              {searchOpen && searchQuery.trim().length > 0 && (
+                <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 max-h-96 overflow-y-auto animate-in fade-in slide-in-from-top-1">
+                  <div className="px-3 py-1.5 border-b border-slate-100 flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Search Results ({filteredNavCourses.length} courses)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSearchOpen(false)}
+                      className="text-slate-400 hover:text-slate-600 text-xs"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Quick Feature Shortcuts */}
+                  <div className="p-1 grid grid-cols-2 sm:grid-cols-3 gap-1 border-b border-slate-100 my-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigateToLearnerPortal('overview');
+                        setSearchOpen(false);
+                      }}
+                      className="p-1.5 rounded-lg text-left text-xs font-semibold hover:bg-blue-50 text-slate-700 flex items-center gap-1.5"
+                    >
+                      <LayoutDashboard className="w-3.5 h-3.5 text-blue-600" />
+                      <span>📊 Dashboard</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigateToLearnerPortal('quiz');
+                        setSearchOpen(false);
+                      }}
+                      className="p-1.5 rounded-lg text-left text-xs font-semibold hover:bg-amber-50 text-slate-700 flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+                      <span>📝 Take Quiz</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigateToLearnerPortal('certificates');
+                        setSearchOpen(false);
+                      }}
+                      className="p-1.5 rounded-lg text-left text-xs font-semibold hover:bg-emerald-50 text-slate-700 flex items-center gap-1.5"
+                    >
+                      <Award className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>📜 Certificates</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigateToLearnerPortal('exams');
+                        setSearchOpen(false);
+                      }}
+                      className="p-1.5 rounded-lg text-left text-xs font-semibold hover:bg-purple-50 text-slate-700 flex items-center gap-1.5"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                      <span>🎓 Scheduled Exams</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigateToLearnerPortal('interviews');
+                        setSearchOpen(false);
+                      }}
+                      className="p-1.5 rounded-lg text-left text-xs font-semibold hover:bg-rose-50 text-slate-700 flex items-center gap-1.5"
+                    >
+                      <Video className="w-3.5 h-3.5 text-rose-600" />
+                      <span>🎙️ Mock Interviews</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigateToLearnerPortal('courses');
+                        setSearchOpen(false);
+                      }}
+                      className="p-1.5 rounded-lg text-left text-xs font-semibold hover:bg-indigo-50 text-slate-700 flex items-center gap-1.5"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>📚 Course Syllabus</span>
+                    </button>
+                  </div>
+
+                  {/* Matching Courses */}
+                  <div className="space-y-1">
+                    {filteredNavCourses.map((c) => (
+                      <div
+                        key={c.id}
+                        onClick={() => {
+                          setActiveCoursePlayerId(c.id);
+                          setActiveNavTab('portal');
+                          setSearchOpen(false);
+                          setSearchQuery('');
+                        }}
+                        className="p-2.5 rounded-xl hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-3 transition-colors"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-slate-900 leading-tight">{c.title}</p>
+                          <p className="text-[10px] text-slate-500 mt-0.5">
+                            {c.category} · {c.modules.length} Modules · {c.durationMinutes} mins
+                          </p>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                          c.price === 'Free' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200'
+                        }`}>
+                          {c.price}
+                        </span>
+                      </div>
+                    ))}
+                    {filteredNavCourses.length === 0 && (
+                      <p className="p-4 text-center text-xs text-slate-400">No courses matching your search.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Direct Quick Navigation Buttons */}
+            <nav className="flex items-center gap-1 shrink-0">
               <button
-                key={link.id}
-                onClick={() => setActiveNavTab(link.id as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                  activeNavTab === link.id
+                onClick={() => navigateToLearnerPortal('overview')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                  activeNavTab === 'portal' && portalSubTab === 'overview'
+                    ? 'text-white bg-blue-600 shadow-sm'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <LayoutDashboard className="w-3.5 h-3.5 text-blue-500" />
+                <span>Dashboard</span>
+              </button>
+
+              <button
+                onClick={() => setActiveNavTab('courses')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  activeNavTab === 'courses'
                     ? 'text-blue-600 bg-blue-50/70 font-bold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
-                {link.label}
+                Courses & Syllabus
               </button>
-            ))}
 
-            {isLoggedIn ? (
               <button
-                onClick={() => setActiveNavTab('portal')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  activeNavTab === 'portal'
-                    ? 'text-white bg-blue-600 shadow-sm'
-                    : 'text-blue-600 bg-blue-50 hover:bg-blue-100'
+                onClick={() => navigateToLearnerPortal('quiz')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                  activeNavTab === 'portal' && portalSubTab === 'quiz'
+                    ? 'text-white bg-amber-500 shadow-sm'
+                    : 'text-slate-700 hover:bg-amber-50 hover:text-amber-800'
                 }`}
+                title="Launch Interactive Quiz & Assessments"
               >
-                <LayoutDashboard className="w-3.5 h-3.5" />
-                <span>My Portal ({currentRoleConfig.label.split(' ')[0]})</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-amber-500" />
+                <span>Take Quiz</span>
               </button>
-            ) : (
+
               <button
-                onClick={() => setActiveNavTab('portal')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  activeNavTab === 'portal'
-                    ? 'text-white bg-blue-600 shadow-sm'
-                    : 'text-slate-700 bg-slate-100 hover:bg-slate-200'
+                onClick={() => navigateToLearnerPortal('exams')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                  activeNavTab === 'portal' && portalSubTab === 'exams'
+                    ? 'text-white bg-purple-600 shadow-sm'
+                    : 'text-slate-700 hover:bg-purple-50 hover:text-purple-800'
                 }`}
+                title="View Scheduled Exams"
               >
-                <LayoutDashboard className="w-3.5 h-3.5 text-blue-600" />
-                <span>My Portal</span>
+                <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                <span>Exams</span>
               </button>
-            )}
-          </nav>
+
+              <button
+                onClick={() => navigateToLearnerPortal('interviews')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                  activeNavTab === 'portal' && portalSubTab === 'interviews'
+                    ? 'text-white bg-rose-600 shadow-sm'
+                    : 'text-slate-700 hover:bg-rose-50 hover:text-rose-800'
+                }`}
+                title="Technical Mock Interview Studio"
+              >
+                <Video className="w-3.5 h-3.5 text-rose-600" />
+                <span>Interviews</span>
+              </button>
+
+              <button
+                onClick={() => navigateToLearnerPortal('certificates')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                  activeNavTab === 'portal' && portalSubTab === 'certificates'
+                    ? 'text-white bg-emerald-600 shadow-sm'
+                    : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
+                }`}
+                title="My Verified Certificates & Credentials"
+              >
+                <Award className="w-3.5 h-3.5 text-amber-500" />
+                <span>Certificates</span>
+              </button>
+            </nav>
+          </div>
 
           {/* Right Action Controls: Role Switcher, Auth Buttons, Profile */}
           <div className="flex items-center gap-2 sm:gap-3">
@@ -338,7 +534,72 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
 
         {/* Mobile Dropdown Nav */}
         {mobileMenuOpen && (
-          <div className="lg:hidden py-3 border-t border-slate-100 space-y-1">
+          <div className="lg:hidden py-3 border-t border-slate-100 space-y-2">
+            {/* Mobile Search Input */}
+            <div className="px-1 pb-1">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search courses, syllabus, quizzes..."
+                  className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-100 border border-slate-200 text-slate-800"
+                />
+              </div>
+            </div>
+
+            {/* Quick Action Grid */}
+            <div className="grid grid-cols-4 gap-1 px-1 pb-2 border-b border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  navigateToLearnerPortal('overview');
+                  setMobileMenuOpen(false);
+                }}
+                className="p-2 rounded-xl bg-blue-50 text-blue-700 text-center font-bold text-[10px] flex flex-col items-center gap-1"
+              >
+                <LayoutDashboard className="w-4 h-4 text-blue-600" />
+                <span>Dashboard</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigateToLearnerPortal('quiz');
+                  setMobileMenuOpen(false);
+                }}
+                className="p-2 rounded-xl bg-amber-50 text-amber-700 text-center font-bold text-[10px] flex flex-col items-center gap-1"
+              >
+                <CheckCircle2 className="w-4 h-4 text-amber-600" />
+                <span>Take Quiz</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigateToLearnerPortal('exams');
+                  setMobileMenuOpen(false);
+                }}
+                className="p-2 rounded-xl bg-purple-50 text-purple-700 text-center font-bold text-[10px] flex flex-col items-center gap-1"
+              >
+                <Calendar className="w-4 h-4 text-purple-600" />
+                <span>Exams</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigateToLearnerPortal('certificates');
+                  setMobileMenuOpen(false);
+                }}
+                className="p-2 rounded-xl bg-emerald-50 text-emerald-700 text-center font-bold text-[10px] flex flex-col items-center gap-1"
+              >
+                <Award className="w-4 h-4 text-emerald-600" />
+                <span>Certificates</span>
+              </button>
+            </div>
+
             {navLinks.map((link) => (
               <button
                 key={link.id}

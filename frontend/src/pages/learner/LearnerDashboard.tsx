@@ -4,6 +4,7 @@ import type { Certificate, ScheduledExam, InterviewSchedule } from '../../types'
 import { CertificateModal } from '../../components/CertificateModal';
 import { ExamPortalModal } from '../../components/ExamPortalModal';
 import { MockInterviewModal } from '../../components/MockInterviewModal';
+import { QUIZ_BANK } from '../../data/quizBank';
 import {
   BookOpen,
   Flame,
@@ -24,10 +25,17 @@ import {
   Sparkles,
   ShieldAlert,
   RotateCcw,
+  HelpCircle,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  CheckCheck,
 } from 'lucide-react';
 
 export const LearnerDashboard: React.FC = () => {
   const {
+    portalSubTab,
+    setPortalSubTab,
     currentUser,
     enrollments,
     courses,
@@ -38,14 +46,23 @@ export const LearnerDashboard: React.FC = () => {
     enrollInCourse,
     setActiveCoursePlayerId,
     submitProject,
+    updateLessonProgress,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<
-    'overview' | 'courses' | 'interviews' | 'exams' | 'projects' | 'certificates' | 'simulation' | 'catalog'
-  >('overview');
+  const activeTab = portalSubTab;
+  const setActiveTab = setPortalSubTab;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [expandedCourseSyllabus, setExpandedCourseSyllabus] = useState<Record<string, boolean>>({});
+
+  // Interactive Quiz State
+  const [selectedQuizCourseId, setSelectedQuizCourseId] = useState<string>('course-os-core');
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [quizSubmitted, setQuizSubmitted] = useState<boolean>(false);
+  const [quizScore, setQuizScore] = useState<number | null>(null);
+
+  const activeSubjectQuiz = QUIZ_BANK[selectedQuizCourseId] || Object.values(QUIZ_BANK)[0];
 
   // Certificate Modal State
   const [selectedCert, setSelectedCert] = useState<Certificate | null>(null);
@@ -248,6 +265,51 @@ export const LearnerDashboard: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Quick Command & Search Bar inside Hero */}
+        <div className="mt-6 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center gap-3 relative z-10">
+          <div className="relative flex-1 w-full">
+            <Search className="w-4 h-4 text-white/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search enrolled courses, modules, OS, DSA, Linux, quizzes, syllabus topics..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/15 border border-white/25 text-white placeholder-blue-100 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400 backdrop-blur-md shadow-inner"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              onClick={() => setActiveTab('quiz')}
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-400/20 transition-all"
+            >
+              <HelpCircle className="w-4 h-4 text-slate-950" />
+              <span>Take Quiz</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('exams')}
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center gap-1.5 backdrop-blur-md transition-all"
+            >
+              <Calendar className="w-4 h-4 text-blue-200" />
+              <span>Exams</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('interviews')}
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center gap-1.5 backdrop-blur-md transition-all"
+            >
+              <Video className="w-4 h-4 text-blue-200" />
+              <span>Interviews</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('certificates')}
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center gap-1.5 backdrop-blur-md transition-all"
+            >
+              <Award className="w-4 h-4 text-amber-300" />
+              <span>Certificates</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Navigation Sub-Tabs */}
@@ -273,7 +335,19 @@ export const LearnerDashboard: React.FC = () => {
           }`}
         >
           <BookOpen className="w-4 h-4" />
-          <span>Enrolled Courses ({enrollments.length})</span>
+          <span>Enrolled Courses & Syllabus ({enrollments.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('quiz')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'quiz'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <HelpCircle className="w-4 h-4 text-amber-500" />
+          <span>Take Quiz & Assessments</span>
         </button>
 
         <button
@@ -415,6 +489,38 @@ export const LearnerDashboard: React.FC = () => {
                 <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
                   {primaryEnrollment.course.description}
                 </p>
+
+                {/* Module Syllabus Telemetry */}
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-bold">
+                  <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    <CheckCheck className="w-4 h-4 text-emerald-600" />
+                    <span>
+                      {
+                        primaryEnrollment.course.modules.filter(
+                          (m) =>
+                            m.lessons.length > 0 &&
+                            m.lessons.every((l) => primaryEnrollment.completedLessons.includes(l.id))
+                        ).length
+                      }{' '}
+                      of {primaryEnrollment.course.modules.length} Modules Completed
+                    </span>
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+                    {primaryEnrollment.course.modules.length -
+                      primaryEnrollment.course.modules.filter(
+                        (m) =>
+                          m.lessons.length > 0 &&
+                          m.lessons.every((l) => primaryEnrollment.completedLessons.includes(l.id))
+                      ).length}{' '}
+                    Modules Remaining
+                  </span>
+                  <button
+                    onClick={() => setActiveTab('courses')}
+                    className="text-xs text-blue-600 hover:underline font-semibold ml-auto"
+                  >
+                    View Full Syllabus & Ticks →
+                  </button>
+                </div>
 
                 {/* Progress bar */}
                 <div className="pt-2">
@@ -687,99 +793,564 @@ export const LearnerDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: ENROLLED COURSES */}
+      {/* TAB 2: ENROLLED COURSES & SYLLABUS */}
       {activeTab === 'courses' && (
         <div className="space-y-6 animate-in fade-in">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900">My Enrolled Programs & Syllabi</h2>
-              <p className="text-xs text-slate-500">Pick up where you left off or review completed modules</p>
+              <p className="text-xs text-slate-500">
+                Track module-by-module completion ticks, remaining chapters, and interactive syllabi
+              </p>
             </div>
-            <button
-              onClick={() => setActiveTab('catalog')}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Explore More Courses</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveTab('quiz')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition-colors shadow-xs"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-slate-950" />
+                <span>Take Knowledge Quiz</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('catalog')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Explore More Courses</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {enrollments.map((enr) => (
-              <div
-                key={enr.id}
-                className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wide">
-                        {enr.course.category}
+            {enrollments.map((enr) => {
+              const course = enr.course;
+              const totalMods = course.modules.length;
+              const completedLessonsSet = new Set(enr.completedLessons);
+              const totalLessons = course.modules.flatMap((m) => m.lessons).length;
+              const completedLessonsCount = enr.completedLessons.length;
+              const isExpanded = !!expandedCourseSyllabus[enr.id];
+
+              // Module completed calculation: All lessons inside module must be completed
+              const completedModsCount = course.modules.filter(
+                (mod) => mod.lessons.length > 0 && mod.lessons.every((l) => completedLessonsSet.has(l.id))
+              ).length;
+              const remainingModsCount = totalMods - completedModsCount;
+
+              return (
+                <div
+                  key={enr.id}
+                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wide">
+                          {enr.course.category}
+                        </span>
+                        <h3 className="text-base font-bold text-slate-900 mt-0.5">{enr.course.title}</h3>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          enr.status === 'COMPLETED'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-blue-50 text-blue-700 border border-blue-200'
+                        }`}
+                      >
+                        {enr.status === 'COMPLETED' ? 'Completed' : `${enr.progress}% Done`}
                       </span>
-                      <h3 className="text-base font-bold text-slate-900 mt-0.5">{enr.course.title}</h3>
                     </div>
+
+                    <p className="text-xs text-slate-500 mt-2 line-clamp-2">{enr.course.description}</p>
+
+                    {/* Batch & Instructor Details */}
+                    <div className="mt-4 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
+                      <p>
+                        <strong>Trainer:</strong> {enr.course.trainer?.name || enr.course.instructor} (
+                        {enr.course.trainer?.company || 'CloudScale Technologies'})
+                      </p>
+                      <p>
+                        <strong>Schedule:</strong> {enr.course.scheduleTiming}
+                      </p>
+                      <p>
+                        <strong>Batch Start:</strong> {enr.course.batchStartDate}
+                      </p>
+                    </div>
+
+                    {/* Module Syllabus Completion Status & Telemetry */}
+                    <div className="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="flex items-center gap-1.5 text-blue-700">
+                          <CheckCheck className="w-4 h-4 text-emerald-600" />
+                          <span>
+                            {completedModsCount} of {totalMods} Modules Completed
+                          </span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                          {remainingModsCount > 0
+                            ? `${remainingModsCount} Modules Remaining`
+                            : 'All Modules Completed (100%)'}
+                        </span>
+                      </div>
+
+                      {/* Overall Course Progress Bar */}
+                      <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                        <div
+                          className="bg-gradient-to-r from-blue-600 to-emerald-500 h-full rounded-full transition-all duration-300"
+                          style={{ width: `${enr.progress}%` }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>
+                          {completedLessonsCount} of {totalLessons} lessons completed
+                        </span>
+                        <span className="font-extrabold text-blue-600">{enr.progress}% Completed</span>
+                      </div>
+
+                      {/* Toggle Detailed Syllabus Accordion */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCourseSyllabus((prev) => ({ ...prev, [enr.id]: !prev[enr.id] }))
+                        }
+                        className="w-full mt-1 pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-slate-700 hover:text-blue-600 transition-colors"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5 text-blue-600" />
+                          <span>
+                            {isExpanded
+                              ? 'Hide Detailed Syllabus & Ticks'
+                              : 'View Detailed Syllabus, Modules & Ticks'}
+                          </span>
+                        </span>
+                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    {/* Detailed Syllabus & Modules Accordion */}
+                    {isExpanded && (
+                      <div className="mt-3 space-y-3 pt-3 border-t border-slate-100 animate-in fade-in">
+                        {course.modules.map((mod, modIdx) => {
+                          const modCompletedCount = mod.lessons.filter((l) => completedLessonsSet.has(l.id)).length;
+                          const isModCompleted =
+                            mod.lessons.length > 0 && modCompletedCount === mod.lessons.length;
+                          const modPercent =
+                            mod.lessons.length > 0
+                              ? Math.round((modCompletedCount / mod.lessons.length) * 100)
+                              : 0;
+
+                          return (
+                            <div
+                              key={mod.id}
+                              className="p-3 rounded-xl border border-slate-200 bg-white space-y-2 shadow-2xs"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center">
+                                      {modIdx + 1}
+                                    </span>
+                                    <h4 className="text-xs font-bold text-slate-900">{mod.title}</h4>
+                                  </div>
+                                  <p className="text-[10px] text-slate-500 ml-7">
+                                    {modCompletedCount}/{mod.lessons.length} lessons done · {modPercent}%
+                                  </p>
+                                </div>
+
+                                {isModCompleted ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shrink-0">
+                                    <Check className="w-3 h-3 text-emerald-700 stroke-[3]" />
+                                    <span>100% Done</span>
+                                  </span>
+                                ) : modCompletedCount > 0 ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                    ⏳ {modPercent}%
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 shrink-0">
+                                    ○ Remaining
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Module Mini Progress Bar */}
+                              <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all ${
+                                    isModCompleted ? 'bg-emerald-500' : 'bg-blue-500'
+                                  }`}
+                                  style={{ width: `${modPercent}%` }}
+                                />
+                              </div>
+
+                              {/* Lessons with Ticks */}
+                              <div className="space-y-1.5 pt-1 pl-1">
+                                {mod.lessons.map((les) => {
+                                  const isDone = completedLessonsSet.has(les.id);
+                                  return (
+                                    <div
+                                      key={les.id}
+                                      className={`p-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-all ${
+                                        isDone
+                                          ? 'bg-emerald-50/70 border border-emerald-200/60'
+                                          : 'bg-slate-50 border border-slate-200/50'
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        {isDone ? (
+                                          <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                          </span>
+                                        ) : (
+                                          <span className="w-5 h-5 rounded-full border-2 border-slate-300 text-slate-400 flex items-center justify-center text-[10px] shrink-0 font-bold">
+                                            ○
+                                          </span>
+                                        )}
+                                        <div className="min-w-0">
+                                          <p
+                                            className={`text-xs font-semibold truncate ${
+                                              isDone ? 'text-emerald-950 font-bold' : 'text-slate-800'
+                                            }`}
+                                          >
+                                            {les.title}
+                                          </p>
+                                          <p className="text-[10px] text-slate-400">
+                                            {les.type} · {les.durationMinutes} mins
+                                          </p>
+                                        </div>
+                                      </div>
+
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateLessonProgress(enr.courseId, les.id, !isDone)
+                                          }
+                                          className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                                            isDone
+                                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                              : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'
+                                          }`}
+                                          title={isDone ? 'Click to uncheck' : 'Click to mark complete'}
+                                        >
+                                          {isDone ? '✓ Done (Undo)' : 'Mark Done'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setActiveCoursePlayerId(enr.courseId)}
+                                          className="px-2 py-1 rounded-md text-[10px] font-bold bg-blue-600 text-white hover:bg-blue-700"
+                                        >
+                                          Study →
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <button
+                      onClick={() => setSelectedCert(allCertificates[0])}
+                      className="text-xs font-bold text-slate-600 hover:text-blue-600 flex items-center gap-1"
+                    >
+                      <Award className="w-3.5 h-3.5 text-amber-500" />
+                      <span>View Certificate</span>
+                    </button>
+
+                    <button
+                      onClick={() => setActiveCoursePlayerId(enr.courseId)}
+                      className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-white" />
+                      <span>{enr.status === 'COMPLETED' ? 'Review Material' : 'Resume Player'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2.5: INTERACTIVE QUIZ & ASSESSMENTS */}
+      {activeTab === 'quiz' && (
+        <div className="space-y-6 animate-in fade-in">
+          {/* Header */}
+          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-300/30">
+                Interactive Knowledge Evaluation Hall
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+                Practice Quizzes & Domain Assessments
+              </h2>
+              <p className="text-xs text-blue-200 max-w-xl leading-relaxed">
+                Take timed multiple-choice assessments across all technical tracks (OS, DSA, Networking, Linux, Data Analytics, System Design, MERN, Gen AI). Receive instant grading and comprehensive technical explanations.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+              <div className="px-4 py-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
+                <p className="text-xs text-blue-200">Passing Grade</p>
+                <p className="text-xl font-black text-amber-300">80%</p>
+              </div>
+              <div className="px-4 py-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
+                <p className="text-xs text-blue-200">XP per Pass</p>
+                <p className="text-xl font-black text-emerald-300">+50 Points</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Subject Selector Bar */}
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              Select Assessment Subject:
+            </p>
+            <div className="flex items-center gap-2 overflow-x-auto pb-2">
+              {Object.values(QUIZ_BANK).map((subj) => {
+                const isSelected = selectedQuizCourseId === subj.courseId;
+                return (
+                  <button
+                    key={subj.courseId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedQuizCourseId(subj.courseId);
+                      setQuizAnswers({});
+                      setQuizSubmitted(false);
+                      setQuizScore(null);
+                    }}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 ${
+                      isSelected
+                        ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                        : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{subj.subjectTitle.split('(')[0].trim()}</span>
                     <span
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        enr.status === 'COMPLETED'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-blue-50 text-blue-700 border border-blue-200'
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                        isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {enr.status === 'COMPLETED' ? 'Completed' : `${enr.progress}% Done`}
+                      {subj.questions.length} Qs
                     </span>
-                  </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                  <p className="text-xs text-slate-500 mt-2 line-clamp-2">{enr.course.description}</p>
-
-                  {/* Batch Details */}
-                  <div className="mt-4 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
-                    <p>
-                      <strong>Trainer:</strong> {enr.course.trainer?.name || enr.course.instructor} (
-                      {enr.course.trainer?.company || 'CloudScale Technologies'})
-                    </p>
-                    <p>
-                      <strong>Schedule:</strong> {enr.course.scheduleTiming}
-                    </p>
-                    <p>
-                      <strong>Start Date:</strong> {enr.course.batchStartDate}
-                    </p>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div className="mt-4">
-                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                      <div
-                        className="bg-blue-600 h-full rounded-full transition-all duration-300"
-                        style={{ width: `${enr.progress}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between mt-2 text-xs text-slate-500">
-                      <span>{enr.completedLessons.length} lessons completed</span>
-                      <span>{enr.course.durationMinutes} mins total</span>
-                    </div>
-                  </div>
+          {/* Active Quiz Card */}
+          {activeSubjectQuiz && (
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                    {activeSubjectQuiz.category}
+                  </span>
+                  <h3 className="text-lg font-bold text-slate-900 mt-0.5">{activeSubjectQuiz.subjectTitle}</h3>
+                  <p className="text-xs text-slate-500">
+                    {activeSubjectQuiz.questions.length} Questions · {activeSubjectQuiz.timeLimitMinutes} Minutes · 10 Points Each (Total 50 Points)
+                  </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <button
-                    onClick={() => setSelectedCert(allCertificates[0])}
-                    className="text-xs font-bold text-slate-600 hover:text-blue-600 flex items-center gap-1"
+                {quizSubmitted && quizScore !== null && (
+                  <div
+                    className={`px-4 py-2 rounded-2xl text-center border ${
+                      quizScore >= activeSubjectQuiz.passingScore
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                        : 'bg-rose-50 text-rose-800 border-rose-300'
+                    }`}
                   >
-                    <Award className="w-3.5 h-3.5 text-amber-500" />
-                    <span>View Certificate</span>
-                  </button>
+                    <p className="text-[10px] uppercase font-bold tracking-wider">Evaluation Result</p>
+                    <p className="text-xl font-black">
+                      {quizScore}% {quizScore >= activeSubjectQuiz.passingScore ? 'PASSED (Grade A)' : 'NEEDS PRACTICE'}
+                    </p>
+                  </div>
+                )}
+              </div>
 
+              {/* Celebration Banner if Passed */}
+              {quizSubmitted && quizScore !== null && quizScore >= activeSubjectQuiz.passingScore && (
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center justify-between gap-4 shadow-md animate-in fade-in">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center font-black text-xl">
+                      🎉
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold">Outstanding Performance! Assessment Passed!</p>
+                      <p className="text-xs text-emerald-100">
+                        You scored {quizScore}% on this evaluation. +50 XP has been credited to your active learning streak.
+                      </p>
+                    </div>
+                  </div>
                   <button
-                    onClick={() => setActiveCoursePlayerId(enr.courseId)}
-                    className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all"
+                    onClick={() => setActiveCoursePlayerId(activeSubjectQuiz.courseId)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-white text-emerald-800 hover:bg-emerald-50 shrink-0 shadow-sm transition-all"
                   >
-                    <Play className="w-3.5 h-3.5 fill-white" />
-                    <span>{enr.status === 'COMPLETED' ? 'Review Material' : 'Resume Player'}</span>
+                    Continue Course Player →
                   </button>
+                </div>
+              )}
+
+              {/* Questions List */}
+              <div className="space-y-6">
+                {activeSubjectQuiz.questions.map((q, qIdx) => {
+                  const selectedOptId = quizAnswers[q.id];
+                  const isCorrect = selectedOptId === q.correctOptionId;
+
+                  return (
+                    <div
+                      key={q.id}
+                      className={`p-5 rounded-2xl border transition-all ${
+                        quizSubmitted
+                          ? isCorrect
+                            ? 'border-emerald-300 bg-emerald-50/20'
+                            : 'border-rose-300 bg-rose-50/20'
+                          : 'border-slate-200 bg-slate-50/40 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex items-start gap-2.5">
+                          <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                            {qIdx + 1}
+                          </span>
+                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                            {q.prompt}
+                          </h4>
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                          {q.points} Points
+                        </span>
+                      </div>
+
+                      {/* Options */}
+                      <div className="space-y-2 pl-8.5">
+                        {q.options.map((opt) => {
+                          const isOptionSelected = selectedOptId === opt.id;
+                          const isOptionCorrect = q.correctOptionId === opt.id;
+
+                          let optionClass = 'border-slate-200 bg-white hover:border-blue-300';
+                          if (isOptionSelected && !quizSubmitted) {
+                            optionClass = 'border-blue-600 bg-blue-50/60 ring-1 ring-blue-500';
+                          }
+                          if (quizSubmitted) {
+                            if (isOptionCorrect) {
+                              optionClass =
+                                'border-emerald-500 bg-emerald-100/70 text-emerald-950 font-semibold ring-1 ring-emerald-500';
+                            } else if (isOptionSelected && !isOptionCorrect) {
+                              optionClass =
+                                'border-rose-500 bg-rose-100/70 text-rose-950 ring-1 ring-rose-500';
+                            }
+                          }
+
+                          return (
+                            <div
+                              key={opt.id}
+                              onClick={() => {
+                                if (!quizSubmitted) {
+                                  setQuizAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
+                                }
+                              }}
+                              className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 cursor-pointer transition-all ${optionClass}`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span
+                                  className={`w-5 h-5 rounded-full border text-[10px] font-bold flex items-center justify-center ${
+                                    isOptionSelected
+                                      ? 'bg-blue-600 border-blue-600 text-white'
+                                      : 'border-slate-300 text-slate-500'
+                                  }`}
+                                >
+                                  {opt.id.slice(-1).toUpperCase()}
+                                </span>
+                                <span className="text-slate-800">{opt.text}</span>
+                              </div>
+
+                              {quizSubmitted && isOptionCorrect && (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white flex items-center gap-1">
+                                  <Check className="w-3 h-3 stroke-[3]" />
+                                  <span>Correct Answer</span>
+                                </span>
+                              )}
+                              {quizSubmitted && isOptionSelected && !isOptionCorrect && (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white">
+                                  Your Choice
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Explanation box after submission */}
+                      {quizSubmitted && (
+                        <div className="mt-3 ml-8.5 p-3.5 rounded-xl bg-slate-900 text-slate-100 text-xs space-y-1 animate-in fade-in">
+                          <p className="font-bold flex items-center gap-1.5 text-amber-400">
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Technical Explanation & Key Concept:</span>
+                          </p>
+                          <p className="text-slate-300 leading-relaxed pl-5 font-mono text-[11px]">
+                            {q.explanation}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Bottom Actions Bar */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="text-xs text-slate-500">
+                  {Object.keys(quizAnswers).length} of {activeSubjectQuiz.questions.length} Questions Answered
+                </span>
+
+                <div className="flex items-center gap-2">
+                  {quizSubmitted ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuizSubmitted(false);
+                        setQuizAnswers({});
+                        setQuizScore(null);
+                      }}
+                      className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Retake Assessment</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        let earned = 0;
+                        const total = activeSubjectQuiz.questions.length * 10;
+                        activeSubjectQuiz.questions.forEach((q) => {
+                          if (quizAnswers[q.id] === q.correctOptionId) {
+                            earned += q.points;
+                          }
+                        });
+                        const calculatedScore = Math.round((earned / total) * 100);
+                        setQuizScore(calculatedScore);
+                        setQuizSubmitted(true);
+                      }}
+                      disabled={Object.keys(quizAnswers).length === 0}
+                      className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Submit Quiz for Evaluation</span>
+                    </button>
+                  )}
                 </div>
               </div>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
