@@ -197,19 +197,19 @@ export const LoginPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Quick 1-Click Sign-In: Husenappa H (MongoDB Driver Active) */}
+          {/* Quick 1-Click Sign-In: Shekanna H (MongoDB Driver Active) */}
           <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white shadow-md border border-amber-400/40 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-xl overflow-hidden border border-amber-400/70 shrink-0 bg-black shadow-xs">
                 <img
                   src="/assets/developer-shekanna.jpg"
-                  alt="Husenappa H"
+                  alt="Shekanna H"
                   className="w-full h-full object-cover object-top"
                 />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <p className="font-extrabold text-sm text-white">Husenappa H</p>
+                  <p className="font-extrabold text-sm text-white">Shekanna H</p>
                   <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
                     ● MongoDB Synced
                   </span>
@@ -224,7 +224,7 @@ export const LoginPage: React.FC = () => {
               className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition-all shadow-md flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-slate-950" />
-              <span>1-Click Sign In (Husenappa)</span>
+              <span>1-Click Sign In (Shekanna H)</span>
             </button>
           </div>
 

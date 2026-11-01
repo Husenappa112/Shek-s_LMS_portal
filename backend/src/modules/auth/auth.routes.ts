@@ -12,6 +12,10 @@ import {
   getUserQuizResults,
   getAllUsers,
   getAllDatabaseData,
+  updateUserRoleOrStatus,
+  saveAuditLog,
+  getAuditLogs,
+  getAdminAnalytics,
   isConnected,
 } from '../../lib/mongodb.js';
 import { authenticateJWT, AuthenticatedRequest } from '../../middleware/auth.js';
@@ -48,7 +52,7 @@ router.post('/login', async (req: Request, res: Response) => {
       user = await saveUser({
         id: 'user-hhusenappa',
         email: 'hhusenappa112@gmail.com',
-        firstName: 'Husenappa',
+        firstName: 'Shekanna',
         lastName: 'H',
         phone: '7022615394',
         passwordHash,
@@ -382,6 +386,92 @@ router.get('/me', authenticateJWT, async (req: AuthenticatedRequest, res: Respon
       success: false,
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to retrieve profile' },
     });
+  }
+});
+
+// PATCH /api/v1/auth/users/:id - Update user role or status in MongoDB
+router.patch('/users/:id', async (req: Request, res: Response) => {
+  try {
+    const userId = req.params.id;
+    const { role, status, phone, department, branch } = req.body;
+
+    const updated = await updateUserRoleOrStatus(userId, {
+      role,
+      status,
+      phone,
+      department,
+      branch,
+    });
+
+    if (!updated) {
+      res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+
+    // Record audit log in MongoDB
+    await saveAuditLog({
+      userId: 'admin-action',
+      userEmail: 'shekanna@shekslms.com',
+      action: 'USER_PROFILE_UPDATED',
+      details: `Updated ${updated.email}: Role=${role || updated.role}, Status=${status || updated.status}`,
+    });
+
+    res.json({
+      success: true,
+      message: 'User credentials and status updated in MongoDB',
+      data: updated,
+    });
+  } catch (error) {
+    console.error('[Update User Error]', error);
+    res.status(500).json({ success: false, message: 'Failed to update user' });
+  }
+});
+
+// GET /api/v1/auth/audit-logs - Retrieve security audit trail from MongoDB
+router.get('/audit-logs', async (req: Request, res: Response) => {
+  try {
+    const logs = await getAuditLogs();
+    res.json({
+      success: true,
+      count: logs.length,
+      data: logs,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to retrieve audit logs' });
+  }
+});
+
+// POST /api/v1/auth/audit-log - Record new administrative action in MongoDB
+router.post('/audit-log', async (req: Request, res: Response) => {
+  try {
+    const { action, details, tenant, status, userEmail } = req.body;
+    if (!action || !details) {
+      res.status(400).json({ success: false, message: 'Action and details are required' });
+      return;
+    }
+    const saved = await saveAuditLog({
+      action,
+      details,
+      tenant,
+      status,
+      userEmail,
+    });
+    res.json({ success: true, data: saved });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to log audit event' });
+  }
+});
+
+// GET /api/v1/auth/analytics - Real-time MongoDB platform statistics
+router.get('/analytics', async (req: Request, res: Response) => {
+  try {
+    const analytics = await getAdminAnalytics();
+    res.json({
+      success: true,
+      data: analytics,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to retrieve platform analytics' });
   }
 });
 

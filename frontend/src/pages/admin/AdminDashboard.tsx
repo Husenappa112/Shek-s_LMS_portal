@@ -68,7 +68,7 @@ export const AdminDashboard: React.FC = () => {
   const [pdfGeneratedNotice, setPdfGeneratedNotice] = useState<string | null>(null);
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
 
-  // User Management State (Pre-seeded with Husenappa H and Shekanna H)
+  // User Management State (Pre-seeded with Shekanna H and Super Admin Shekanna H)
   const [usersList, setUsersList] = useState<ManagedUser[]>([
     {
       id: 'user-shekanna',
@@ -86,7 +86,7 @@ export const AdminDashboard: React.FC = () => {
     },
     {
       id: 'user-hhusenappa',
-      name: 'Husenappa H',
+      name: 'Shekanna H',
       email: 'hhusenappa112@gmail.com',
       role: 'LEARNER',
       phone: '7022615394',
@@ -217,19 +217,52 @@ export const AdminDashboard: React.FC = () => {
 
     setOrgs((prev) => [...prev, newOrg]);
     setShowAddOrgModal(false);
+
+    // Persist audit event in MongoDB
+    fetch('/api/v1/auth/audit-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'TENANT_PROVISIONED',
+        details: `Provisioned new multi-tenant enterprise workspace: ${orgName}`,
+        tenant: orgName,
+      }),
+    }).catch(() => {});
+
     setOrgName('');
   };
 
   const toggleUserStatus = (id: string) => {
+    let nextStatus: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE';
     setUsersList((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, status: u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } : u))
+      prev.map((u) => {
+        if (u.id === id) {
+          nextStatus = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+          return { ...u, status: nextStatus };
+        }
+        return u;
+      })
     );
+
+    // Persist status change directly to MongoDB backend
+    fetch(`/api/v1/auth/users/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus }),
+    }).catch((err) => console.warn('Could not sync status change with MongoDB:', err));
   };
 
   const changeUserRole = (id: string, newRole: UserRole) => {
     setUsersList((prev) =>
       prev.map((u) => (u.id === id ? { ...u, role: newRole } : u))
     );
+
+    // Persist role change directly to MongoDB backend
+    fetch(`/api/v1/auth/users/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: newRole }),
+    }).catch((err) => console.warn('Could not sync role change with MongoDB:', err));
   };
 
   const handleExportCSV = () => {
@@ -1142,7 +1175,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
               <p className="text-2xl font-black text-slate-900 mt-2">92.4%</p>
               <span className="text-[11px] text-purple-700 font-semibold flex items-center gap-1 mt-0.5">
-                <Award className="w-3 h-3" /> 95% scored by Husenappa H in OS
+                <Award className="w-3 h-3" /> 95% scored by Shekanna H in OS
               </span>
             </div>
 
@@ -1269,11 +1302,11 @@ export const AdminDashboard: React.FC = () => {
                     <td className="p-4">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                          H
+                          S
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-slate-900">Husenappa H</span>
+                            <span className="font-bold text-slate-900">Shekanna H</span>
                             <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                               Active User
                             </span>

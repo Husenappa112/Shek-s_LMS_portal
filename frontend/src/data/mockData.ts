@@ -81,7 +81,7 @@ export const DEMO_USERS: Record<string, User> = {
   HHUSENAPPA: {
     id: 'user-hhusenappa',
     email: 'hhusenappa112@gmail.com',
-    firstName: 'Husenappa',
+    firstName: 'Shekanna',
     lastName: 'H',
     phone: '7022615394',
     role: 'LEARNER',

@@ -87,8 +87,8 @@ export const LearnerDashboard: React.FC = () => {
       isInstructor: true,
     },
     {
-      sender: 'Husenappa H',
-      text: 'Good evening Shekanna sir! Excited for this hands-on kernel and page replacement session.',
+      sender: 'Shekanna H',
+      text: 'Good evening sir! Excited for this hands-on kernel and page replacement session.',
       time: '7:29 PM',
     },
     {
@@ -103,7 +103,7 @@ export const LearnerDashboard: React.FC = () => {
   const handleSendWebinarChat = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChatInput.trim()) return;
-    const userName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Husenappa H';
+    const userName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Shekanna H';
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setWebinarChatMessages((prev) => [
       ...prev,
@@ -2532,7 +2532,7 @@ export const LearnerDashboard: React.FC = () => {
                       className={`p-3 rounded-2xl ${
                         msg.isInstructor
                           ? 'bg-purple-950/40 border border-purple-800/60'
-                          : msg.sender.includes('Husenappa')
+                          : msg.sender.includes('Shekanna') && !msg.isInstructor
                           ? 'bg-blue-950/40 border border-blue-800/60'
                           : 'bg-slate-900 border border-slate-800'
                       }`}
@@ -2542,7 +2542,7 @@ export const LearnerDashboard: React.FC = () => {
                           className={`font-bold text-[11px] ${
                             msg.isInstructor
                               ? 'text-purple-300'
-                              : msg.sender.includes('Husenappa')
+                              : msg.sender.includes('Shekanna') && !msg.isInstructor
                               ? 'text-blue-300'
                               : 'text-slate-200'
                           }`}

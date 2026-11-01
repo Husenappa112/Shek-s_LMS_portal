@@ -47,7 +47,7 @@ export const AuthModals: React.FC = () => {
                 1-Click Quick Sign-in (MongoDB Active):
               </p>
 
-              {/* Husenappa H Dedicated 1-Click Button */}
+              {/* Shekanna H Dedicated 1-Click Button */}
               <button
                 type="button"
                 onClick={() => loginWithEmail('hhusenappa112@gmail.com')}
@@ -55,10 +55,10 @@ export const AuthModals: React.FC = () => {
               >
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg overflow-hidden bg-black shrink-0 border border-amber-400/50">
-                    <img src="/assets/developer-shekanna.jpg" alt="Husenappa" className="w-full h-full object-cover object-top" />
+                    <img src="/assets/developer-shekanna.jpg" alt="Shekanna H" className="w-full h-full object-cover object-top" />
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-black text-white">Husenappa H</p>
+                    <p className="text-xs font-black text-white">Shekanna H</p>
                     <p className="text-[10px] text-amber-300 font-mono">hhusenappa112@gmail.com</p>
                   </div>
                 </div>

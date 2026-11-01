@@ -156,7 +156,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setCurrentUser(DEMO_USERS.HHUSENAPPA || {
         id: 'user-hhusenappa',
         email: 'hhusenappa112@gmail.com',
-        firstName: 'Husenappa',
+        firstName: 'Shekanna',
         lastName: 'H',
         phone: '7022615394',
         role: 'LEARNER',
@@ -176,7 +176,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: 'hhusenappa112@gmail.com',
-          firstName: 'Husenappa',
+          firstName: 'Shekanna',
           lastName: 'H',
           role: 'LEARNER',
         }),
