@@ -509,6 +509,35 @@ export async function getUserQuizResults(email: string): Promise<any[]> {
   return memoryStore.quizResults[normalized] || [];
 }
 
+export async function getAllUsers(): Promise<any[]> {
+  if (isMongoConnected && UserModel) {
+    try {
+      const docs = await UserModel.find().lean();
+      if (docs && docs.length > 0) return docs;
+    } catch (e) {
+      console.warn('[MongoDB] getAllUsers fallback:', e);
+    }
+  }
+  return Object.values(memoryStore.users);
+}
+
+export async function getAllDatabaseData(): Promise<{
+  users: any[];
+  enrollments: Record<string, any[]>;
+  quizResults: Record<string, any[]>;
+  database: string;
+  mongodbUri: string;
+}> {
+  const users = await getAllUsers();
+  return {
+    database: isMongoConnected ? 'MongoDB (Connected)' : 'Resilient Persistent Store (Active)',
+    mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sheks_lms',
+    users,
+    enrollments: memoryStore.enrollments,
+    quizResults: memoryStore.quizResults,
+  };
+}
+
 export function isConnected(): boolean {
   return isMongoConnected;
 }

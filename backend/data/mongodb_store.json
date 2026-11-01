@@ -12,8 +12,8 @@
       "department": "Core Software Architecture",
       "branch": "Bengaluru Campus",
       "status": "ACTIVE",
-      "createdAt": "2026-11-01T13:48:14.653Z",
-      "lastLoginAt": "2026-11-01T13:48:14.653Z"
+      "createdAt": "2026-11-01T13:58:03.332Z",
+      "lastLoginAt": "2026-11-01T13:58:03.332Z"
     },
     "shekanna@shekslms.com": {
       "id": "user-shekanna",
@@ -27,8 +27,8 @@
       "department": "Executive Board",
       "branch": "Bengaluru HQ",
       "status": "ACTIVE",
-      "createdAt": "2026-11-01T13:48:14.653Z",
-      "lastLoginAt": "2026-11-01T13:48:14.660Z"
+      "createdAt": "2026-11-01T13:58:03.332Z",
+      "lastLoginAt": "2026-11-01T13:58:03.354Z"
     }
   },
   "enrollments": {
@@ -39,17 +39,16 @@
         "userEmail": "hhusenappa112@gmail.com",
         "courseId": "course-os-core",
         "courseTitle": "Operating Systems (OS): Kernel Architecture, Virtual Memory & Concurrency",
-        "progress": 83,
+        "progress": 67,
         "status": "IN_PROGRESS",
         "completedLessons": [
           "les-os-1",
           "les-os-2",
           "les-os-3",
-          "les-os-4",
-          "les-os-5"
+          "les-os-4"
         ],
-        "enrolledAt": "2026-11-01T13:48:14.680Z",
-        "lastAccessedAt": "2026-11-01T13:48:14.783Z"
+        "enrolledAt": "2026-11-01T13:58:03.355Z",
+        "lastAccessedAt": "2026-11-01T13:58:03.355Z"
       },
       {
         "id": "enr-hh-dsa",
@@ -63,8 +62,8 @@
           "les-dsa-1",
           "les-dsa-2"
         ],
-        "enrolledAt": "2026-11-01T13:48:14.680Z",
-        "lastAccessedAt": "2026-11-01T13:48:14.699Z"
+        "enrolledAt": "2026-11-01T13:58:03.355Z",
+        "lastAccessedAt": "2026-11-01T13:58:03.356Z"
       },
       {
         "id": "enr-hh-mern",
@@ -78,8 +77,8 @@
           "les-mern-1",
           "les-mern-2"
         ],
-        "enrolledAt": "2026-11-01T13:48:14.680Z",
-        "lastAccessedAt": "2026-11-01T13:48:14.720Z"
+        "enrolledAt": "2026-11-01T13:58:03.355Z",
+        "lastAccessedAt": "2026-11-01T13:58:03.357Z"
       },
       {
         "id": "enr-hh-genai",
@@ -92,8 +91,8 @@
         "completedLessons": [
           "les-genai-1"
         ],
-        "enrolledAt": "2026-11-01T13:48:14.680Z",
-        "lastAccessedAt": "2026-11-01T13:48:14.740Z"
+        "enrolledAt": "2026-11-01T13:58:03.355Z",
+        "lastAccessedAt": "2026-11-01T13:58:03.358Z"
       }
     ]
   },

@@ -10,6 +10,8 @@ import {
   updateLessonProgressInDb,
   saveQuizResult,
   getUserQuizResults,
+  getAllUsers,
+  getAllDatabaseData,
   isConnected,
 } from '../../lib/mongodb.js';
 import { authenticateJWT, AuthenticatedRequest } from '../../middleware/auth.js';
@@ -279,6 +281,46 @@ router.post('/save-quiz', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('[Save Quiz Error]', error);
     res.status(500).json({ success: false, message: 'Failed to save quiz in MongoDB' });
+  }
+});
+
+// GET /api/v1/auth/users - Lists all stored/logged-in users in MongoDB
+router.get('/users', async (req: Request, res: Response) => {
+  try {
+    const users = await getAllUsers();
+    res.json({
+      success: true,
+      count: users.length,
+      database: isConnected() ? 'MongoDB (Connected)' : 'Resilient Persistent Store (Active)',
+      data: users.map((u) => ({
+        id: u.id,
+        email: u.email,
+        name: `${u.firstName} ${u.lastName}`,
+        role: u.role,
+        phone: u.phone,
+        organizationName: u.organizationName,
+        department: u.department,
+        branch: u.branch,
+        status: u.status,
+        lastLoginAt: u.lastLoginAt,
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to retrieve users' });
+  }
+});
+
+// GET /api/v1/auth/all-data - Complete MongoDB dump (Users, Enrollments, Quizzes)
+router.get('/all-data', async (req: Request, res: Response) => {
+  try {
+    const data = await getAllDatabaseData();
+    res.json({
+      success: true,
+      message: 'MongoDB Full Data Store',
+      data,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to retrieve database dump' });
   }
 });
 
