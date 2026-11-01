@@ -97,7 +97,7 @@ export const RegistrationPage: React.FC = () => {
             "{DEVELOPER_INFO.motto}"
           </p>
           <p className="mt-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Inspired by E2E Management Services: Providing industry-certified IT training, college value-added programs, real-world hands-on project labs, and dedicated placement interview mentorship with Shekanna H.
+            Industry-certified IT training, college value-added programs, real-world hands-on project labs, and dedicated placement interview mentorship with Shekanna H. All courses subsidized strictly below ₹800.
           </p>
         </div>
       </div>
@@ -384,7 +384,7 @@ export const RegistrationPage: React.FC = () => {
           )}
         </div>
 
-        {/* Right Column: E2E Management Reference Pillars & Value Add Highlights */}
+        {/* Right Column: Platform Pillars & Value Add Highlights */}
         <div className="lg:col-span-5 space-y-6">
           {/* Developer / Leadership Contact Card */}
           <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
@@ -417,7 +417,7 @@ export const RegistrationPage: React.FC = () => {
             </a>
           </div>
 
-          {/* E2E Management Services Pillars */}
+          {/* SHEK'sLMS Platform Pillars */}
           <div className="bg-slate-900 text-white rounded-3xl p-6 border border-slate-800 space-y-4 shadow-sm">
             <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">
               Industry Credentials &amp; Services
