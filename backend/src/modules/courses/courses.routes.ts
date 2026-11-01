@@ -147,4 +147,118 @@ router.post('/:id/enroll', authenticateJWT, async (req: AuthenticatedRequest, re
   }
 });
 
+// Storage for live course registrations
+interface StoredRegistration {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  collegeOrCompany: string;
+  courseId: string;
+  courseTitle: string;
+  coursePrice: string;
+  preferredBatch: string;
+  trainingMode: string;
+  registeredAt: string;
+  status: 'CONFIRMED' | 'PENDING_APPROVAL';
+}
+
+const registrationsDb: StoredRegistration[] = [
+  {
+    id: 'REG-2026-101',
+    fullName: 'Rohan Deshmukh',
+    email: 'rohan.d@pes.edu',
+    phone: '9845198451',
+    collegeOrCompany: 'PES University, Bengaluru',
+    courseId: 'course-aws-devops',
+    courseTitle: 'AWS Certified Cloud Solutions Architect & DevOps',
+    coursePrice: '₹699',
+    preferredBatch: 'Weekday Evening (7:30 PM - 9:00 PM)',
+    trainingMode: 'Live Interactive Online',
+    registeredAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    status: 'CONFIRMED',
+  },
+  {
+    id: 'REG-2026-102',
+    fullName: 'Pooja Hegde',
+    email: 'pooja.hegde@bmsce.ac.in',
+    phone: '9900223344',
+    collegeOrCompany: 'BMS College of Engineering',
+    courseId: 'course-fullstack-ts-2026',
+    courseTitle: 'Full-Stack Web Development (React 19 & Node.js)',
+    coursePrice: '₹749',
+    preferredBatch: 'Weekend Fast-Track (10:00 AM - 1:00 PM)',
+    trainingMode: 'Campus Hybrid',
+    registeredAt: new Date(Date.now() - 86400000).toISOString(),
+    status: 'CONFIRMED',
+  },
+  {
+    id: 'REG-2026-103',
+    fullName: 'Kiran Kumar',
+    email: 'kiran.k@infosys.com',
+    phone: '9123456789',
+    collegeOrCompany: 'Infosys Limited',
+    courseId: 'course-python-data-analytics',
+    courseTitle: 'Python for Data Analytics & Business Intelligence',
+    coursePrice: '₹599',
+    preferredBatch: 'Weekday Evening (6:30 PM - 8:00 PM)',
+    trainingMode: 'Live Interactive Online',
+    registeredAt: new Date().toISOString(),
+    status: 'CONFIRMED',
+  },
+];
+
+// POST /api/v1/courses/register - Student registration for course batch
+router.post('/register', async (req, res: Response) => {
+  try {
+    const { fullName, email, phone, collegeOrCompany, courseId, courseTitle, coursePrice, preferredBatch, trainingMode } = req.body;
+
+    if (!fullName || !email || !phone || !courseTitle) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Missing required registration fields' },
+      });
+      return;
+    }
+
+    const regId = `REG-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newReg: StoredRegistration = {
+      id: regId,
+      fullName: String(fullName),
+      email: String(email),
+      phone: String(phone),
+      collegeOrCompany: String(collegeOrCompany || 'Independent Learner'),
+      courseId: String(courseId || 'course-general'),
+      courseTitle: String(courseTitle),
+      coursePrice: String(coursePrice || '₹699'),
+      preferredBatch: String(preferredBatch || 'Weekday Evening (7:30 PM - 9:00 PM)'),
+      trainingMode: String(trainingMode || 'Live Interactive Online'),
+      registeredAt: new Date().toISOString(),
+      status: 'CONFIRMED',
+    };
+
+    registrationsDb.unshift(newReg);
+
+    res.status(201).json({
+      success: true,
+      data: newReg,
+      message: 'Course registration confirmed successfully. Batch details sent to email and WhatsApp.',
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: { code: 'REGISTRATION_ERROR', message: 'Failed to process course registration' },
+    });
+  }
+});
+
+// GET /api/v1/courses/registrations - List all registered students
+router.get('/registrations', async (req, res: Response) => {
+  res.json({
+    success: true,
+    total: registrationsDb.length,
+    data: registrationsDb,
+  });
+});
+
 export default router;

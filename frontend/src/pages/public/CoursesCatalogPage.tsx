@@ -9,13 +9,16 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowRight,
+  Video,
+  Play,
 } from 'lucide-react';
 
 export const CoursesCatalogPage: React.FC = () => {
-  const { courses, enrollInCourse } = useApp();
+  const { courses, setActiveNavTab } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [expandedSyllabusId, setExpandedSyllabusId] = useState<string | null>(null);
+  const [playingDemoCourseId, setPlayingDemoCourseId] = useState<string | null>(null);
 
   const categories = ['ALL', ...Array.from(new Set(courses.map((c) => c.category)))];
 
@@ -135,16 +138,26 @@ export const CoursesCatalogPage: React.FC = () => {
                 {/* Right Action Box */}
                 <div className="w-full lg:w-56 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3 shrink-0 text-center sm:text-left">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Tuition</span>
-                    <p className="text-sm font-extrabold text-slate-900">{course.price}</p>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Subsidized Fee</span>
+                    <p className="text-base font-black text-emerald-700">{course.price}</p>
+                    <span className="text-[10px] text-slate-400">Priced below ₹800</span>
                   </div>
                   <button
-                    onClick={() => enrollInCourse(course.id)}
+                    onClick={() => setActiveNavTab('register')}
                     className="w-full py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors flex items-center justify-center gap-1.5"
                   >
-                    <span>Enroll & Learn</span>
+                    <span>Register for Batch</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
+                  {course.youtubeDemoId && (
+                    <button
+                      onClick={() => setPlayingDemoCourseId(playingDemoCourseId === course.id ? null : course.id)}
+                      className="w-full py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <Video className="w-3.5 h-3.5 text-rose-600" />
+                      <span>{playingDemoCourseId === course.id ? 'Close Demo' : 'Watch Free Demo'}</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => setExpandedSyllabusId(isSyllabusOpen ? null : course.id)}
                     className="w-full py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition-colors flex items-center justify-center gap-1"
@@ -154,6 +167,33 @@ export const CoursesCatalogPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Inline Embedded YouTube Demo Player */}
+              {playingDemoCourseId === course.id && course.youtubeDemoId && (
+                <div className="p-4 rounded-2xl bg-slate-950 text-white border border-slate-800 space-y-3 animate-in fade-in">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                      <Play className="w-3.5 h-3.5" />
+                      Demo Class Preview: {course.youtubeDemoTitle || course.title}
+                    </span>
+                    <button
+                      onClick={() => setPlayingDemoCourseId(null)}
+                      className="text-xs text-slate-400 hover:text-white"
+                    >
+                      Close ✕
+                    </button>
+                  </div>
+                  <div className="relative aspect-video rounded-xl overflow-hidden bg-black">
+                    <iframe
+                      src={`https://www.youtube.com/embed/${course.youtubeDemoId}?autoplay=1`}
+                      title={course.youtubeDemoTitle || course.title}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full border-0"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Expandable Syllabus & Capstone Project Section */}
               {isSyllabusOpen && (

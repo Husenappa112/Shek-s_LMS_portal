@@ -60,24 +60,24 @@ export const LearnerDashboard: React.FC = () => {
   // Sample certificates generated for completed/in-progress training
   const earnedCertificates: Certificate[] = [
     {
-      id: 'cert-cyber-01',
-      courseId: 'course-cybersecurity-2026',
-      courseTitle: 'Enterprise Cybersecurity Essentials 2026',
+      id: 'cert-aws-01',
+      courseId: 'course-aws-devops',
+      courseTitle: 'AWS Certified Cloud Solutions Architect & DevOps Engineering',
       recipientName: currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma',
       issuedDate: 'October 30, 2026',
-      certificateCode: 'SHEK-SEC-2026-9842',
-      grade: 92,
-      organizationName: 'CloudScale Technologies',
+      certificateCode: 'SHEK-AWS-2026-9842',
+      grade: 94,
+      organizationName: currentUser?.organizationName || 'SHEK\'s Learning Network',
     },
     {
       id: 'cert-fs-02',
       courseId: 'course-fullstack-ts-2026',
-      courseTitle: 'Full-Stack TypeScript & Enterprise React 19 Architecture',
+      courseTitle: 'Full-Stack Web Development (React 19, TypeScript & Node.js)',
       recipientName: currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma',
       issuedDate: 'October 25, 2026',
       certificateCode: 'SHEK-FS-2026-1184',
       grade: 96,
-      organizationName: 'CloudScale Technologies',
+      organizationName: currentUser?.organizationName || 'SHEK\'s Learning Network',
     },
   ];
 

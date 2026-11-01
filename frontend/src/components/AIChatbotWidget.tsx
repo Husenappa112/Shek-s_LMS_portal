@@ -54,24 +54,36 @@ export const AIChatbotWidget: React.FC = () => {
         reply =
           'Every course at SHEK\'sLMS includes an intensive 4-6 week Industrial Capstone Project. We teach via real-world scenarios: students design architecture, commit code to GitHub, attend 1-on-1 mentor code reviews, and defend their implementation in a live presentation.';
         source = 'Curriculum & Project Pedagogy Framework';
+      } else if (lower.includes('price') || lower.includes('fee') || lower.includes('cost') || lower.includes('800')) {
+        reply =
+          'All courses on SHEK\'sLMS are specially subsidized and priced STRICTLY BELOW ₹800 (ranging from ₹499 to ₹799). For example: QA Automation is ₹499, Python Data Analytics is ₹599, AWS Cloud & DevOps is ₹699, and Full-Stack Web Dev is ₹749.';
+        source = 'Tuition & Subsidized Fees Registry';
+      } else if (lower.includes('demo') || lower.includes('youtube') || lower.includes('class')) {
+        reply =
+          'We provide free, high-yield YouTube demo classes for our top courses (including AWS Solutions Architect & DevOps, and Full-Stack React 19 / Node.js). You can watch them right on our Homepage and Course Catalog!';
+        source = 'Free YouTube Demo Masterclasses';
+      } else if (lower.includes('register') || lower.includes('enroll') || lower.includes('admission')) {
+        reply =
+          'You can register immediately via our Course Registration page! Select your preferred batch timing (Weekday Evening, Morning, or Weekend Fast-Track). All registrations are saved in our database with instant confirmation.';
+        source = 'Course Admissions & Batch Portal';
       } else if (lower.includes('shekanna') || lower.includes('develop') || lower.includes('who') || lower.includes('phone') || lower.includes('contact')) {
         reply =
-          'SHEK\'sLMS was designed and architected by Shekanna H, Founder & Lead Architect based in Bengaluru. For platform questions or enterprise deployments, contact Shekanna H at +91 7022615394 or email shekanna@shekslms.com.';
+          'SHEK\'sLMS was designed and architected by Shekanna H (Male), Founder & Lead Architect based in Bengaluru. For platform inquiries, college value-added tie-ups, or batch support, call or WhatsApp Shekanna H at +91 7022615394.';
         source = 'Platform Leadership & Architecture Registry';
       } else if (lower.includes('fullstack') || lower.includes('typescript') || lower.includes('react') || lower.includes('schedule') || lower.includes('timing')) {
         reply =
-          'Our "Full-Stack TypeScript & Enterprise React 19" course is led by Shekanna H. Batches run Tue, Thu, Sat from 8:00 PM - 9:30 PM IST, starting November 15, 2026. It includes a full Real-Time Multi-Tenant Collaboration Platform capstone project.';
-        source = 'Course Catalog: Full-Stack TypeScript 2026';
+          'Our "Full-Stack Web Development (React 19, TypeScript & Node.js)" course is priced at ₹749 and led by Shekanna H. Batches run Tue, Thu, Sat from 8:00 PM - 9:30 PM IST, starting November 18, 2026. A free YouTube demo is available on our homepage!';
+        source = 'Course Catalog: Full-Stack React 19';
       } else if (lower.includes('interview') || lower.includes('placement')) {
         reply =
-          'SHEK\'sLMS includes a built-in Technical Mock & Placement Interview schedule. Learners are paired with senior architects for live 1-on-1 mock interviews, scoring rubrics, and detailed feedback to guarantee job readiness.';
+          'SHEK\'sLMS includes a built-in Technical Mock & Placement Interview schedule with a 94.8% placement record. Learners are paired with senior architects for live 1-on-1 mock interviews, scoring rubrics, and detailed feedback to guarantee job readiness.';
         source = 'Placement & Interview Preparation Module';
-      } else if (lower.includes('cyber') || lower.includes('security')) {
+      } else if (lower.includes('aws') || lower.includes('cloud') || lower.includes('devops')) {
         reply =
-          'The "Enterprise Cybersecurity Essentials 2026" course is instructed by Ananya Iyer (Mon-Fri 7:30 PM IST, starting Nov 10, 2026). It covers threat hygiene, FIDO2 MFA, and includes the "Multi-Cloud Zero-Trust SecOps Pipeline" capstone.';
-        source = 'Course Catalog: Cybersecurity Essentials';
+          'The "AWS Certified Cloud Solutions Architect & DevOps Engineering" course is priced at ₹699 and instructed by Shekanna H. Watch our embedded YouTube demo on the homepage to start learning immediately!';
+        source = 'Course Catalog: AWS Cloud Architecture';
       } else {
-        reply = `We offer ${courses.length} comprehensive enterprise tracks spanning Cybersecurity, Full-Stack TypeScript, and Generative AI. You can explore full syllabus modules and enroll from the Courses tab.`;
+        reply = `We offer ${courses.length} comprehensive enterprise tracks spanning AWS Cloud & DevOps, Full-Stack Web Dev, Python Data Analytics, Cybersecurity, Java Full-Stack, and QA Automation — all priced below ₹800.`;
         source = 'SHEK\'sLMS Course Directory';
       }
 

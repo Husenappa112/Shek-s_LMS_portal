@@ -10,13 +10,15 @@ import { CoursesCatalogPage } from './pages/public/CoursesCatalogPage';
 import { ProjectsPage } from './pages/public/ProjectsPage';
 import { AboutPage } from './pages/public/AboutPage';
 import { ContactPage } from './pages/public/ContactPage';
+import { RegistrationPage } from './pages/public/RegistrationPage';
+import { LoginPage } from './pages/public/LoginPage';
 import { LearnerDashboard } from './pages/learner/LearnerDashboard';
 import { TrainerDashboard } from './pages/trainer/TrainerDashboard';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { CoursePlayer } from './pages/learner/CoursePlayer';
 
 const MainContent: React.FC = () => {
-  const { activeNavTab, currentRole, activeCoursePlayerId, setActiveCoursePlayerId } = useApp();
+  const { activeNavTab, isLoggedIn, currentRole, activeCoursePlayerId, setActiveCoursePlayerId } = useApp();
   const [demoGuideOpen, setDemoGuideOpen] = useState(false);
 
   // If a course is actively open in the player, show the immersive distraction-free player
@@ -41,12 +43,20 @@ const MainContent: React.FC = () => {
         {activeNavTab === 'projects' && <ProjectsPage />}
         {activeNavTab === 'about' && <AboutPage />}
         {activeNavTab === 'contact' && <ContactPage />}
+        {activeNavTab === 'register' && <RegistrationPage />}
+        {activeNavTab === 'login' && <LoginPage />}
 
         {activeNavTab === 'portal' && (
           <div>
-            {currentRole === 'LEARNER' && <LearnerDashboard />}
-            {currentRole === 'TRAINER' && <TrainerDashboard />}
-            {(currentRole === 'SUPER_ADMIN' || currentRole === 'ORG_ADMIN') && <AdminDashboard />}
+            {!isLoggedIn ? (
+              <LoginPage />
+            ) : (
+              <div>
+                {currentRole === 'LEARNER' && <LearnerDashboard />}
+                {currentRole === 'TRAINER' && <TrainerDashboard />}
+                {(currentRole === 'SUPER_ADMIN' || currentRole === 'ORG_ADMIN') && <AdminDashboard />}
+              </div>
+            )}
           </div>
         )}
       </main>

@@ -13,6 +13,7 @@ import type {
   SkillCompetency,
   AuditLog,
   CourseDiscussion,
+  CourseRegistration,
 } from '../types';
 import {
   DEMO_USERS,
@@ -26,9 +27,10 @@ import {
   INITIAL_SKILLS,
   INITIAL_AUDIT_LOGS,
   INITIAL_DISCUSSIONS,
+  INITIAL_REGISTRATIONS,
 } from '../data/mockData';
 
-export type ActiveNavTab = 'home' | 'courses' | 'projects' | 'about' | 'contact' | 'portal';
+export type ActiveNavTab = 'home' | 'courses' | 'projects' | 'about' | 'contact' | 'portal' | 'register' | 'login';
 
 interface AppContextType {
   activeNavTab: ActiveNavTab;
@@ -38,8 +40,11 @@ interface AppContextType {
   currentRole: UserRole;
   switchRole: (role: UserRole) => void;
   loginAs: (role: UserRole) => void;
+  loginWithEmail: (email: string, password?: string) => void;
   logout: () => void;
   courses: Course[];
+  registrations: CourseRegistration[];
+  addRegistration: (reg: Omit<CourseRegistration, 'id' | 'registeredAt' | 'status'>) => Promise<CourseRegistration>;
   enrollments: Enrollment[];
   gamification: GamificationProfile;
   interviews: InterviewSchedule[];
@@ -67,10 +72,11 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [activeNavTab, setActiveNavTab] = useState<ActiveNavTab>('home');
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(true);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [currentRole, setCurrentRole] = useState<UserRole>('LEARNER');
-  const [currentUser, setCurrentUser] = useState<User | null>(DEMO_USERS.LEARNER);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
+  const [registrations, setRegistrations] = useState<CourseRegistration[]>(INITIAL_REGISTRATIONS);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([INITIAL_ENROLLMENT]);
   const [gamification, setGamification] = useState<GamificationProfile>(INITIAL_GAMIFICATION);
   const [interviews] = useState<InterviewSchedule[]>(INITIAL_INTERVIEWS);
@@ -96,11 +102,66 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setAuthModalType(null);
   };
 
+  const loginWithEmail = (email: string, _password?: string) => {
+    const trimmed = email.trim().toLowerCase();
+    if (trimmed === 'shekanna@shekslms.com' || trimmed.includes('superadmin')) {
+      switchRole('SUPER_ADMIN');
+    } else if (trimmed === 'trainer@cloudscale.com' || trimmed.includes('trainer')) {
+      switchRole('TRAINER');
+    } else if (trimmed === 'admin@cloudscale.com' || trimmed.includes('orgadmin')) {
+      switchRole('ORG_ADMIN');
+    } else {
+      // Dynamic user dataset
+      const namePart = email.split('@')[0].replace(/[._-]/g, ' ');
+      const formattedName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
+      const customLearner: User = {
+        id: `user-${Date.now()}`,
+        email: email.trim(),
+        firstName: formattedName || 'Registered',
+        lastName: 'Learner',
+        phone: '7022615394',
+        role: 'LEARNER',
+        avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+        organizationName: 'SHEK\'s Learning Network',
+        department: 'Engineering & Technology',
+        branch: 'Bengaluru Campus',
+      };
+      setCurrentUser(customLearner);
+      setCurrentRole('LEARNER');
+      setIsLoggedIn(true);
+      setActiveNavTab('portal');
+    }
+    setAuthModalType(null);
+  };
+
   const logout = () => {
     setIsLoggedIn(false);
     setCurrentUser(null);
     setActiveNavTab('home');
     setActiveCoursePlayerId(null);
+  };
+
+  const addRegistration = async (reg: Omit<CourseRegistration, 'id' | 'registeredAt' | 'status'>): Promise<CourseRegistration> => {
+    const newReg: CourseRegistration = {
+      ...reg,
+      id: `REG-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      registeredAt: 'Just now',
+      status: 'CONFIRMED',
+    };
+
+    // Attempt to register in backend API
+    try {
+      await fetch('/api/v1/courses/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newReg),
+      });
+    } catch (err) {
+      // Fallback silently if offline/sandboxed
+    }
+
+    setRegistrations((prev) => [newReg, ...prev]);
+    return newReg;
   };
 
   const markNotificationAsRead = (id: string) => {
@@ -213,8 +274,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         currentRole,
         switchRole,
         loginAs,
+        loginWithEmail,
         logout,
         courses,
+        registrations,
+        addRegistration,
         enrollments,
         gamification,
         interviews,

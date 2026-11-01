@@ -44,7 +44,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDemoInfo }) => {
             <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
-                  Principal Architect
+                  Principal Architect (Male)
                 </span>
                 <span className="text-xs font-bold text-white">Shekanna H</span>
               </div>
@@ -81,6 +81,14 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDemoInfo }) => {
                   className="hover:text-white transition-colors"
                 >
                   Overview & Vision
+                </button>
+              </li>
+              <li>
+                <button
+                  onClick={() => setActiveNavTab('register')}
+                  className="hover:text-white transition-colors font-semibold text-emerald-400"
+                >
+                  Register for Courses (&lt; ₹800)
                 </button>
               </li>
               <li>

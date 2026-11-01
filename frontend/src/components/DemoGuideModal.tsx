@@ -26,7 +26,7 @@ export const DemoGuideModal: React.FC<DemoGuideModalProps> = ({ isOpen, onClose 
     {
       role: 'SUPER_ADMIN',
       title: 'Super Admin',
-      person: 'Shekanna H (Creator)',
+      person: 'Shekanna H (Male Creator & Lead Architect)',
       email: 'shekanna@shekslms.com',
       pass: 'Password@123',
       org: 'Global Platform Control (Phone: 7022615394)',

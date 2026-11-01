@@ -4,7 +4,7 @@ import { X, Shield, Building, Briefcase, GraduationCap, Lock, Mail, User, Phone 
 import type { UserRole } from '../types';
 
 export const AuthModals: React.FC = () => {
-  const { authModalType, setAuthModalType, loginAs } = useApp();
+  const { authModalType, setAuthModalType, loginAs, loginWithEmail } = useApp();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,13 +16,12 @@ export const AuthModals: React.FC = () => {
 
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    loginAs(role);
+    loginWithEmail(email || 'learner@cloudscale.com', password);
   };
 
   const handleSignupSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    alert(`Account created successfully for ${name}! Logging you in as ${role}.`);
-    loginAs(role);
+    loginWithEmail(email || 'student@shekslms.com', password);
   };
 
   return (

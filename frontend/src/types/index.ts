@@ -106,6 +106,23 @@ export interface Course {
   enrolledLearnersCount: number;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   price: string;
+  youtubeDemoId?: string;
+  youtubeDemoTitle?: string;
+}
+
+export interface CourseRegistration {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  collegeOrCompany: string;
+  courseId: string;
+  courseTitle: string;
+  coursePrice: string;
+  preferredBatch: string;
+  trainingMode: string;
+  registeredAt: string;
+  status: 'CONFIRMED' | 'PENDING_APPROVAL';
 }
 
 export interface Enrollment {

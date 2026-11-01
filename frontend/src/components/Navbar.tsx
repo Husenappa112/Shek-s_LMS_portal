@@ -32,7 +32,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
     switchRole,
     logout,
     gamification,
-    setAuthModalType,
     notifications,
     markNotificationAsRead,
     clearAllNotifications,
@@ -56,6 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
   const navLinks = [
     { id: 'home', label: 'Home' },
     { id: 'courses', label: 'Courses & Syllabus' },
+    { id: 'register', label: 'Register Course' },
     { id: 'projects', label: 'Projects & Labs' },
     { id: 'about', label: 'About Us' },
     { id: 'contact', label: 'Contact' },
@@ -110,7 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
               </button>
             ))}
 
-            {isLoggedIn && (
+            {isLoggedIn ? (
               <button
                 onClick={() => setActiveNavTab('portal')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
@@ -121,6 +121,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
               >
                 <LayoutDashboard className="w-3.5 h-3.5" />
                 <span>My Portal ({currentRoleConfig.label.split(' ')[0]})</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setActiveNavTab('portal')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  activeNavTab === 'portal'
+                    ? 'text-white bg-blue-600 shadow-sm'
+                    : 'text-slate-700 bg-slate-100 hover:bg-slate-200'
+                }`}
+              >
+                <LayoutDashboard className="w-3.5 h-3.5 text-blue-600" />
+                <span>My Portal</span>
               </button>
             )}
           </nav>
@@ -292,16 +304,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
             ) : (
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setAuthModalType('login')}
+                  onClick={() => setActiveNavTab('login')}
                   className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   Sign In
                 </button>
                 <button
-                  onClick={() => setAuthModalType('signup')}
+                  onClick={() => setActiveNavTab('register')}
                   className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors"
                 >
-                  Sign Up
+                  Register (&lt; ₹800)
                 </button>
               </div>
             )}
@@ -333,7 +345,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
                 {link.label}
               </button>
             ))}
-            {isLoggedIn && (
+            {isLoggedIn ? (
               <button
                 onClick={() => {
                   setActiveNavTab('portal');
@@ -343,6 +355,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
               >
                 My Portal ({currentRoleConfig.label})
               </button>
+            ) : (
+              <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
+                <button
+                  onClick={() => {
+                    setActiveNavTab('login');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold text-slate-700 bg-slate-50"
+                >
+                  Sign In to Portal
+                </button>
+                <button
+                  onClick={() => {
+                    setActiveNavTab('register');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold text-white bg-blue-600"
+                >
+                  Register for Courses (&lt; ₹800)
+                </button>
+              </div>
             )}
           </div>
         )}

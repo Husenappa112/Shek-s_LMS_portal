@@ -29,14 +29,14 @@ export const AboutPage: React.FC = () => {
       <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 text-white rounded-3xl p-8 sm:p-12 border border-slate-800 shadow-xl max-w-4xl mx-auto">
         <div className="flex flex-col sm:flex-row items-center gap-8">
           <img
-            src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80"
+            src={DEVELOPER_INFO.avatarUrl}
             alt={DEVELOPER_INFO.name}
             className="w-32 h-32 rounded-3xl object-cover ring-4 ring-blue-500/40 shadow-xl shrink-0"
           />
           <div className="space-y-3 text-center sm:text-left flex-1">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              Lead Architect & Platform Creator
+              Lead Architect & Platform Creator ({DEVELOPER_INFO.gender})
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               {DEVELOPER_INFO.name}
