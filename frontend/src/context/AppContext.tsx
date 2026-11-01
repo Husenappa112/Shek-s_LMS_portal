@@ -40,7 +40,9 @@ export type PortalSubTab =
   | 'projects'
   | 'certificates'
   | 'simulation'
-  | 'catalog';
+  | 'catalog'
+  | 'webinars'
+  | 'discussions';
 
 interface AppContextType {
   activeNavTab: ActiveNavTab;

@@ -12,8 +12,8 @@
       "department": "Core Software Architecture",
       "branch": "Bengaluru Campus",
       "status": "ACTIVE",
-      "createdAt": "2026-11-01T13:58:03.332Z",
-      "lastLoginAt": "2026-11-01T13:58:03.332Z"
+      "createdAt": "2026-11-01T15:30:44.125Z",
+      "lastLoginAt": "2026-11-01T15:30:44.125Z"
     },
     "shekanna@shekslms.com": {
       "id": "user-shekanna",
@@ -27,8 +27,8 @@
       "department": "Executive Board",
       "branch": "Bengaluru HQ",
       "status": "ACTIVE",
-      "createdAt": "2026-11-01T13:58:03.332Z",
-      "lastLoginAt": "2026-11-01T13:58:03.354Z"
+      "createdAt": "2026-11-01T15:30:44.125Z",
+      "lastLoginAt": "2026-11-01T15:30:44.171Z"
     }
   },
   "enrollments": {
@@ -47,8 +47,8 @@
           "les-os-3",
           "les-os-4"
         ],
-        "enrolledAt": "2026-11-01T13:58:03.355Z",
-        "lastAccessedAt": "2026-11-01T13:58:03.355Z"
+        "enrolledAt": "2026-11-01T15:30:44.182Z",
+        "lastAccessedAt": "2026-11-01T15:30:44.182Z"
       },
       {
         "id": "enr-hh-dsa",
@@ -62,8 +62,8 @@
           "les-dsa-1",
           "les-dsa-2"
         ],
-        "enrolledAt": "2026-11-01T13:58:03.355Z",
-        "lastAccessedAt": "2026-11-01T13:58:03.356Z"
+        "enrolledAt": "2026-11-01T15:30:44.182Z",
+        "lastAccessedAt": "2026-11-01T15:30:44.210Z"
       },
       {
         "id": "enr-hh-mern",
@@ -77,8 +77,8 @@
           "les-mern-1",
           "les-mern-2"
         ],
-        "enrolledAt": "2026-11-01T13:58:03.355Z",
-        "lastAccessedAt": "2026-11-01T13:58:03.357Z"
+        "enrolledAt": "2026-11-01T15:30:44.182Z",
+        "lastAccessedAt": "2026-11-01T15:30:44.215Z"
       },
       {
         "id": "enr-hh-genai",
@@ -91,8 +91,8 @@
         "completedLessons": [
           "les-genai-1"
         ],
-        "enrolledAt": "2026-11-01T13:58:03.355Z",
-        "lastAccessedAt": "2026-11-01T13:58:03.358Z"
+        "enrolledAt": "2026-11-01T15:30:44.182Z",
+        "lastAccessedAt": "2026-11-01T15:30:44.222Z"
       }
     ]
   },

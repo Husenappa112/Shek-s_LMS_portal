@@ -30,6 +30,10 @@ import {
   ChevronUp,
   Check,
   CheckCheck,
+  Users,
+  MessageSquare,
+  Radio,
+  Download,
 } from 'lucide-react';
 
 export const LearnerDashboard: React.FC = () => {
@@ -70,6 +74,57 @@ export const LearnerDashboard: React.FC = () => {
   // Exam & Interview Modal States
   const [activeExamForModal, setActiveExamForModal] = useState<ScheduledExam | null>(null);
   const [activeInterviewForModal, setActiveInterviewForModal] = useState<InterviewSchedule | null>(null);
+
+  // Live Webinar Classroom State
+  const [activeWebinarModal, setActiveWebinarModal] = useState<any | null>(null);
+  const [webinarChatMessages, setWebinarChatMessages] = useState<
+    Array<{ sender: string; text: string; time: string; isInstructor?: boolean }>
+  >([
+    {
+      sender: 'Shekanna H (Principal)',
+      text: 'Welcome everyone! Today we examine Operating Systems Virtual Memory Paging and Concurrency synchronization.',
+      time: '7:28 PM',
+      isInstructor: true,
+    },
+    {
+      sender: 'Husenappa H',
+      text: 'Good evening Shekanna sir! Excited for this hands-on kernel and page replacement session.',
+      time: '7:29 PM',
+    },
+    {
+      sender: 'Rajesh Sharma',
+      text: 'All sound and 4K screen sharing telemetry verified.',
+      time: '7:29 PM',
+      isInstructor: true,
+    },
+  ]);
+  const [newChatInput, setNewChatInput] = useState<string>('');
+
+  const handleSendWebinarChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newChatInput.trim()) return;
+    const userName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Husenappa H';
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setWebinarChatMessages((prev) => [
+      ...prev,
+      { sender: userName, text: newChatInput.trim(), time: nowStr },
+    ]);
+    const userQuestion = newChatInput.trim();
+    setNewChatInput('');
+
+    // Simulated instant instructor response
+    setTimeout(() => {
+      setWebinarChatMessages((prev) => [
+        ...prev,
+        {
+          sender: 'Shekanna H (Principal)',
+          text: `Great question regarding "${userQuestion}"! We will address this in the kernel call demonstration right now.`,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isInstructor: true,
+        },
+      ]);
+    }, 1800);
+  };
 
   // New Project Submission Modal State
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
@@ -302,6 +357,13 @@ export const LearnerDashboard: React.FC = () => {
               <span>Interviews</span>
             </button>
             <button
+              onClick={() => setActiveTab('webinars')}
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-400/20 transition-all"
+            >
+              <Video className="w-4 h-4 text-slate-950" />
+              <span>Live Classes</span>
+            </button>
+            <button
               onClick={() => setActiveTab('certificates')}
               className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center gap-1.5 backdrop-blur-md transition-all"
             >
@@ -420,6 +482,18 @@ export const LearnerDashboard: React.FC = () => {
         >
           <Search className="w-4 h-4" />
           <span>Browse Catalog</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('webinars')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'webinars'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <Video className="w-4 h-4 text-emerald-400" />
+          <span>Live Masterclasses & Webinars</span>
         </button>
       </div>
 
@@ -1946,6 +2020,259 @@ export const LearnerDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* TAB: LIVE WEBINARS & MASTERCLASSES (TalentLMS Module 8) */}
+      {activeTab === 'webinars' && (
+        <div className="space-y-8 animate-in fade-in">
+          {/* Header Banner */}
+          <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white p-6 sm:p-8 rounded-3xl border border-white/10 shadow-xl relative overflow-hidden">
+            <div className="absolute right-0 top-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    Live Streaming Studio
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-blue-200">
+                    TalentLMS Module 8: Communication & Collaboration
+                  </span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+                  Live Interactive Masterclasses & Virtual Classrooms
+                </h2>
+                <p className="text-blue-100 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
+                  Join live engineering lectures, real-time code reviews, and direct Q&A with Founder Shekanna H and principal faculty.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() =>
+                    setActiveWebinarModal({
+                      title: 'Operating Systems (OS): Kernel Internals, Virtual Memory Paging & Concurrency',
+                      instructor: 'Shekanna H (Male)',
+                      role: 'Chief LMS Architect & Founder',
+                      phone: '7022615394',
+                      attendees: 248,
+                      time: 'LIVE NOW (7:30 PM - 9:00 PM IST)',
+                    })
+                  }
+                  className="px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/25 transition-all"
+                >
+                  <Video className="w-4 h-4 text-slate-950" />
+                  <span>Join Live Classroom</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Featured Live Now Card */}
+          <div className="bg-white rounded-3xl border-2 border-emerald-500/30 overflow-hidden shadow-lg shadow-emerald-500/5">
+            <div className="bg-emerald-50/50 p-4 border-b border-emerald-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                <span className="text-xs font-black uppercase tracking-wider text-rose-700">
+                  Broadcast in Progress • 248 Active Learners Connected
+                </span>
+              </div>
+              <span className="text-xs font-mono font-bold text-slate-600">
+                Today, 7:30 PM - 9:00 PM IST
+              </span>
+            </div>
+
+            <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-4 max-w-3xl">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 uppercase tracking-wider">
+                    Core Engineering Track
+                  </span>
+                  <h3 className="text-lg sm:text-xl font-black text-slate-900 mt-2">
+                    Operating Systems (OS): Kernel Internals, Virtual Memory Paging & Concurrency
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                    Live hands-on dissection of memory management units (MMU), multi-level page tables, translation lookaside buffers (TLB), Peterson's algorithm, mutex locks, and Linux process scheduling in C.
+                  </p>
+                </div>
+
+                {/* Speaker Identity Info */}
+                <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100 w-fit">
+                  <img
+                    src="/assets/developer-shekanna.jpg"
+                    alt="Shekanna H"
+                    className="w-11 h-11 rounded-full object-cover border-2 border-blue-500"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src =
+                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200';
+                    }}
+                  />
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-slate-900 text-xs">Shekanna H (Male)</span>
+                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-purple-100 text-purple-800">
+                        Chief LMS Architect
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-500 block font-mono">
+                      Phone: 7022615394 • shekanna@shekslms.com
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+                <button
+                  onClick={() =>
+                    setActiveWebinarModal({
+                      title: 'Operating Systems (OS): Kernel Internals, Virtual Memory Paging & Concurrency',
+                      instructor: 'Shekanna H (Male)',
+                      role: 'Chief LMS Architect & Founder',
+                      phone: '7022615394',
+                      attendees: 248,
+                      time: 'LIVE NOW (7:30 PM - 9:00 PM IST)',
+                    })
+                  }
+                  className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
+                >
+                  <Video className="w-4 h-4" />
+                  <span>Enter Virtual Classroom</span>
+                </button>
+                <a
+                  href="#download-slides"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    alert('Operating Systems Masterclass Lecture Slides (PDF) downloaded successfully!');
+                  }}
+                  className="px-5 py-2.5 rounded-2xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Download Handouts (.pdf)</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Upcoming Masterclasses Schedule */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Upcoming Live Masterclasses</h3>
+                <p className="text-xs text-slate-500">
+                  Interactive weekly cohort sessions scheduled across technical tracks
+                </p>
+              </div>
+              <span className="text-xs font-bold text-slate-500">All Included with Enrollment</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[
+                {
+                  title: 'DSA: Tree Traversals, Trie & Graph Shortest Paths',
+                  instructor: 'Rajesh Sharma',
+                  role: 'Lead Algorithmic Instructor',
+                  date: 'Tomorrow, 7:30 PM IST',
+                  track: 'Data Structures & Algorithms',
+                  registered: 180,
+                  level: 'Intermediate',
+                },
+                {
+                  title: 'Full-Stack MERN: Real-Time WebSockets & React 19',
+                  instructor: 'Ananya Iyer',
+                  role: 'Senior Technical Trainer',
+                  date: 'Nov 4, 2026 • 7:00 PM IST',
+                  track: 'Full-Stack MERN',
+                  registered: 215,
+                  level: 'Advanced',
+                },
+                {
+                  title: 'System Design: Distributed Event Streaming with Kafka',
+                  instructor: 'Shekanna H',
+                  role: 'Chief Platform Architect',
+                  date: 'Nov 6, 2026 • 8:00 PM IST',
+                  track: 'System Design (SD)',
+                  registered: 290,
+                  level: 'Advanced',
+                },
+                {
+                  title: 'Generative AI: Building Multi-Agent Systems with Gemini 2.5',
+                  instructor: 'Shekanna H',
+                  role: 'Chief Platform Architect',
+                  date: 'Nov 8, 2026 • 7:30 PM IST',
+                  track: 'Generative AI & LLM',
+                  registered: 340,
+                  level: 'Cutting-Edge',
+                },
+                {
+                  title: 'Linux System Administration: Automated Shell Scripting',
+                  instructor: 'Rajesh Sharma',
+                  role: 'Lead Linux Faculty',
+                  date: 'Nov 10, 2026 • 7:00 PM IST',
+                  track: 'Linux Administration',
+                  registered: 165,
+                  level: 'Intermediate',
+                },
+                {
+                  title: 'Data Analytics: Advanced SQL Window Functions & Power BI',
+                  instructor: 'Ananya Iyer',
+                  role: 'Data Engineering Lead',
+                  date: 'Nov 12, 2026 • 7:30 PM IST',
+                  track: 'Data Analytics',
+                  registered: 195,
+                  level: 'Intermediate',
+                },
+              ].map((webinar, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-4 hover:border-blue-300 transition-all"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700">
+                        {webinar.track}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        {webinar.date}
+                      </span>
+                    </div>
+
+                    <h4 className="font-extrabold text-sm text-slate-900 leading-snug">
+                      {webinar.title}
+                    </h4>
+
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                      <div className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-[10px]">
+                        {webinar.instructor.charAt(0)}
+                      </div>
+                      <div>
+                        <p className="font-bold text-slate-800 text-[11px]">{webinar.instructor}</p>
+                        <p className="text-[10px] text-slate-400">{webinar.role}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-between border-t border-slate-100 text-xs">
+                    <span className="text-[11px] text-slate-500 font-semibold flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5 text-blue-500" />
+                      {webinar.registered} registered
+                    </span>
+
+                    <button
+                      onClick={() =>
+                        alert(
+                          `You are registered for "${webinar.title}" on ${webinar.date}. You will receive a notification and calendar invite!`
+                        )
+                      }
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 transition-colors"
+                    >
+                      RSVP Free
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal: View Verifiable Certificate */}
       {selectedCert && (
         <CertificateModal
@@ -2074,6 +2401,182 @@ export const LearnerDashboard: React.FC = () => {
         interview={activeInterviewForModal}
         learnerName={currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma'}
       />
+
+      {/* Live Webinar Virtual Classroom Modal */}
+      {activeWebinarModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 animate-in fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-6xl h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            {/* Classroom Header */}
+            <div className="px-6 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-3 h-3 rounded-full bg-rose-500 animate-ping"></div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                    <span>{activeWebinarModal.title}</span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                      LIVE
+                    </span>
+                  </h3>
+                  <div className="flex items-center gap-3 text-xs text-slate-400 mt-0.5">
+                    <span>Instructor: <strong className="text-white">Shekanna H (Male)</strong></span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1 text-emerald-400">
+                      <Users className="w-3.5 h-3.5" /> 248 Engineers
+                    </span>
+                    <span>•</span>
+                    <span className="font-mono text-amber-300">Elapsed: 00:38:22</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setActiveWebinarModal(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors"
+              >
+                Leave Classroom
+              </button>
+            </div>
+
+            {/* Classroom Body (Left: Video Stream & Screen share, Right: Live Chat) */}
+            <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+              {/* Left Screen Share Stream */}
+              <div className="flex-1 bg-black p-4 flex flex-col justify-between relative overflow-hidden">
+                {/* Simulated 4K Live Presentation Screen */}
+                <div className="w-full h-full rounded-2xl bg-slate-950 border border-slate-800/80 p-5 flex flex-col justify-between relative">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full bg-rose-500"></div>
+                      <div className="w-3 h-3 rounded-full bg-amber-500"></div>
+                      <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
+                      <span className="ml-2 font-mono text-xs text-slate-400">
+                        os_kernel_paging.c — Shekanna H's Presentation Terminal
+                      </span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/20 text-blue-300">
+                      1080p 60fps UltraHD
+                    </span>
+                  </div>
+
+                  <div className="my-auto font-mono text-xs text-slate-300 space-y-2 overflow-x-auto py-4">
+                    <p className="text-slate-500">// OS Kernel Page Replacement & Peterson's Algorithm Implementation</p>
+                    <p><span className="text-purple-400">#include</span> <span className="text-emerald-400">&lt;linux/mm.h&gt;</span></p>
+                    <p><span className="text-purple-400">#include</span> <span className="text-emerald-400">&lt;pthread.h&gt;</span></p>
+                    <p className="text-blue-400">void <span className="text-amber-300">handle_page_fault</span>(<span className="text-cyan-300">unsigned long</span> address) &#123;</p>
+                    <p className="pl-4 text-slate-300">struct page *page = alloc_page(GFP_KERNEL);</p>
+                    <p className="pl-4 text-slate-300">update_tlb_cache(address, page);</p>
+                    <p className="pl-4 text-emerald-400">// Invalidate TLB entry on concurrent context switch</p>
+                    <p className="pl-4 text-slate-300">atomic_fetch_add(&page_fault_counter, 1);</p>
+                    <p className="text-blue-400">&#125;</p>
+                  </div>
+
+                  {/* Speaker Picture-in-Picture Box */}
+                  <div className="absolute right-6 bottom-6 w-44 h-32 rounded-2xl bg-slate-900 border-2 border-emerald-500 shadow-xl overflow-hidden flex flex-col justify-between p-2">
+                    <img
+                      src="/assets/developer-shekanna.jpg"
+                      alt="Shekanna H Speaking"
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src =
+                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200';
+                      }}
+                    />
+                    <div className="relative z-10 flex items-center justify-between">
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-600 text-white">
+                        HOST
+                      </span>
+                      <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+                    </div>
+                    <div className="relative z-10 bg-slate-950/80 backdrop-blur-xs rounded px-1.5 py-0.5">
+                      <p className="text-[10px] font-bold text-white leading-tight">Shekanna H</p>
+                      <p className="text-[8px] text-emerald-400">Speaking (Mic Active)</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stream Controls */}
+                <div className="pt-3 flex items-center justify-between text-xs text-slate-400">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-xl bg-slate-800 text-slate-200 font-bold text-[11px]">
+                      Audio: HD Stereo
+                    </span>
+                    <span className="px-2.5 py-1 rounded-xl bg-slate-800 text-slate-200 font-bold text-[11px]">
+                      Latency: 12ms
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => alert('Lecture slides PDF downloaded successfully!')}
+                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Handouts (.pdf)</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Live Chat & Q&A Panel */}
+              <div className="w-full lg:w-80 bg-slate-950 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col justify-between">
+                <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-blue-400" />
+                    <h4 className="text-xs font-bold text-white">Live Classroom Q&A ({webinarChatMessages.length})</h4>
+                  </div>
+                  <span className="text-[10px] text-emerald-400 font-bold">248 Online</span>
+                </div>
+
+                <div className="flex-1 p-4 overflow-y-auto space-y-3 font-sans text-xs">
+                  {webinarChatMessages.map((msg, mIdx) => (
+                    <div
+                      key={mIdx}
+                      className={`p-3 rounded-2xl ${
+                        msg.isInstructor
+                          ? 'bg-purple-950/40 border border-purple-800/60'
+                          : msg.sender.includes('Husenappa')
+                          ? 'bg-blue-950/40 border border-blue-800/60'
+                          : 'bg-slate-900 border border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span
+                          className={`font-bold text-[11px] ${
+                            msg.isInstructor
+                              ? 'text-purple-300'
+                              : msg.sender.includes('Husenappa')
+                              ? 'text-blue-300'
+                              : 'text-slate-200'
+                          }`}
+                        >
+                          {msg.sender}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-mono">{msg.time}</span>
+                      </div>
+                      <p className="text-slate-300 text-xs leading-relaxed">{msg.text}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Chat Input */}
+                <form onSubmit={handleSendWebinarChat} className="p-3 border-t border-slate-800 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newChatInput}
+                    onChange={(e) => setNewChatInput(e.target.value)}
+                    placeholder="Ask Shekanna H a live question..."
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="submit"
+                    className="p-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
