@@ -139,6 +139,80 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const trimmed = email.trim().toLowerCase();
     if (trimmed === 'shekanna@shekslms.com' || trimmed.includes('superadmin')) {
       switchRole('SUPER_ADMIN');
+      fetch('http://127.0.0.1:5000/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'shekanna@shekslms.com',
+          firstName: 'Shekanna',
+          lastName: 'H',
+          role: 'SUPER_ADMIN',
+        }),
+      }).catch(() => {});
+    } else if (trimmed === 'hhusenappa112@gmail.com' || trimmed.includes('hhusenappa')) {
+      setCurrentRole('LEARNER');
+      setCurrentUser(DEMO_USERS.HHUSENAPPA || {
+        id: 'user-hhusenappa',
+        email: 'hhusenappa112@gmail.com',
+        firstName: 'Husenappa',
+        lastName: 'H',
+        phone: '7022615394',
+        role: 'LEARNER',
+        avatarUrl: '/assets/developer-shekanna.jpg',
+        organizationName: "SHEK's Global Platform",
+        department: 'Core Software Architecture',
+        branch: 'Bengaluru Campus',
+      });
+      setIsLoggedIn(true);
+      setActiveCoursePlayerId(null);
+      setActiveNavTab('portal');
+      setPortalSubTab('overview');
+
+      // Sync and store in MongoDB backend
+      fetch('http://127.0.0.1:5000/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'hhusenappa112@gmail.com',
+          firstName: 'Husenappa',
+          lastName: 'H',
+          role: 'LEARNER',
+        }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          console.log('[SHEK\'s LMS MongoDB] User session saved to MongoDB:', data);
+          if (data?.enrollments && Array.isArray(data.enrollments) && data.enrollments.length > 0) {
+            setEnrollments((prev) => {
+              const updated = [...prev];
+              data.enrollments.forEach((dbEnr: any) => {
+                const existingIdx = updated.findIndex((e) => e.courseId === dbEnr.courseId);
+                const matchedCourse = courses.find((c) => c.id === dbEnr.courseId) || courses[0];
+                if (existingIdx >= 0) {
+                  updated[existingIdx] = {
+                    ...updated[existingIdx],
+                    progress: dbEnr.progress ?? updated[existingIdx].progress,
+                    completedLessons: dbEnr.completedLessons ?? updated[existingIdx].completedLessons,
+                  };
+                } else {
+                  updated.push({
+                    id: dbEnr.id || `enr-${Date.now()}`,
+                    courseId: dbEnr.courseId,
+                    course: matchedCourse,
+                    progress: dbEnr.progress || 0,
+                    status: dbEnr.status || 'IN_PROGRESS',
+                    completedLessons: dbEnr.completedLessons || [],
+                    lastAccessedLessonId: dbEnr.completedLessons?.[0],
+                  });
+                }
+              });
+              return updated;
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn('[SHEK\'s LMS MongoDB Sync Notice]:', err);
+        });
     } else if (trimmed === 'trainer@cloudscale.com' || trimmed.includes('trainer')) {
       switchRole('TRAINER');
     } else if (trimmed === 'admin@cloudscale.com' || trimmed.includes('orgadmin')) {
@@ -154,8 +228,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         lastName: 'Learner',
         phone: '7022615394',
         role: 'LEARNER',
-        avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
-        organizationName: 'SHEK\'s Learning Network',
+        avatarUrl: '/assets/developer-shekanna.jpg',
+        organizationName: "SHEK's Learning Network",
         department: 'Engineering & Technology',
         branch: 'Bengaluru Campus',
       };
@@ -163,6 +237,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setCurrentRole('LEARNER');
       setIsLoggedIn(true);
       setActiveNavTab('portal');
+
+      fetch('http://127.0.0.1:5000/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          firstName: formattedName || 'Registered',
+          lastName: 'Learner',
+          role: 'LEARNER',
+        }),
+      }).catch(() => {});
     }
     setAuthModalType(null);
   };
@@ -322,6 +407,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         points: prev.points + 50,
       }));
     }
+
+    // Persist lesson completion progress into backend MongoDB
+    fetch('http://127.0.0.1:5000/api/v1/auth/save-progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: currentUser?.email || 'hhusenappa112@gmail.com',
+        courseId,
+        lessonId,
+        isCompleted,
+      }),
+    }).catch((err) => {
+      console.warn('[MongoDB Progress Sync Notice]', err);
+    });
   };
 
   const addCourse = (course: Course) => {

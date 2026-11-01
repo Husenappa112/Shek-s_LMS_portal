@@ -78,6 +78,18 @@ export const DEMO_USERS: Record<string, User> = {
     department: 'Software Engineering',
     branch: 'Bengaluru HQ',
   },
+  HHUSENAPPA: {
+    id: 'user-hhusenappa',
+    email: 'hhusenappa112@gmail.com',
+    firstName: 'Husenappa',
+    lastName: 'H',
+    phone: '7022615394',
+    role: 'LEARNER',
+    avatarUrl: '/assets/developer-shekanna.jpg',
+    organizationName: "SHEK's Global Platform",
+    department: 'Core Software Architecture',
+    branch: 'Bengaluru Campus',
+  },
 };
 
 export const INITIAL_ORGS: Organization[] = [

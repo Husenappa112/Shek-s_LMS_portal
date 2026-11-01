@@ -1,0 +1,119 @@
+{
+  "users": {
+    "hhusenappa112@gmail.com": {
+      "id": "user-hhusenappa",
+      "email": "hhusenappa112@gmail.com",
+      "firstName": "Husenappa",
+      "lastName": "H",
+      "phone": "7022615394",
+      "role": "LEARNER",
+      "avatarUrl": "/assets/developer-shekanna.jpg",
+      "organizationName": "SHEK's Global Platform",
+      "department": "Core Software Architecture",
+      "branch": "Bengaluru Campus",
+      "status": "ACTIVE",
+      "createdAt": "2026-11-01T13:48:14.653Z",
+      "lastLoginAt": "2026-11-01T13:48:14.653Z"
+    },
+    "shekanna@shekslms.com": {
+      "id": "user-shekanna",
+      "email": "shekanna@shekslms.com",
+      "firstName": "Shekanna",
+      "lastName": "H",
+      "phone": "7022615394",
+      "role": "SUPER_ADMIN",
+      "avatarUrl": "/assets/developer-shekanna.jpg",
+      "organizationName": "SHEK's Global Platform HQ",
+      "department": "Executive Board",
+      "branch": "Bengaluru HQ",
+      "status": "ACTIVE",
+      "createdAt": "2026-11-01T13:48:14.653Z",
+      "lastLoginAt": "2026-11-01T13:48:14.660Z"
+    }
+  },
+  "enrollments": {
+    "hhusenappa112@gmail.com": [
+      {
+        "id": "enr-hh-os",
+        "userId": "user-hhusenappa",
+        "userEmail": "hhusenappa112@gmail.com",
+        "courseId": "course-os-core",
+        "courseTitle": "Operating Systems (OS): Kernel Architecture, Virtual Memory & Concurrency",
+        "progress": 83,
+        "status": "IN_PROGRESS",
+        "completedLessons": [
+          "les-os-1",
+          "les-os-2",
+          "les-os-3",
+          "les-os-4",
+          "les-os-5"
+        ],
+        "enrolledAt": "2026-11-01T13:48:14.680Z",
+        "lastAccessedAt": "2026-11-01T13:48:14.783Z"
+      },
+      {
+        "id": "enr-hh-dsa",
+        "userId": "user-hhusenappa",
+        "userEmail": "hhusenappa112@gmail.com",
+        "courseId": "course-dsa-mastery",
+        "courseTitle": "Data Structures & Algorithms (DSA): Comprehensive Problem Solving",
+        "progress": 40,
+        "status": "IN_PROGRESS",
+        "completedLessons": [
+          "les-dsa-1",
+          "les-dsa-2"
+        ],
+        "enrolledAt": "2026-11-01T13:48:14.680Z",
+        "lastAccessedAt": "2026-11-01T13:48:14.699Z"
+      },
+      {
+        "id": "enr-hh-mern",
+        "userId": "user-hhusenappa",
+        "userEmail": "hhusenappa112@gmail.com",
+        "courseId": "course-mern-stack",
+        "courseTitle": "Full-Stack MERN: MongoDB, Express, React 19 & Node.js Architecture",
+        "progress": 50,
+        "status": "IN_PROGRESS",
+        "completedLessons": [
+          "les-mern-1",
+          "les-mern-2"
+        ],
+        "enrolledAt": "2026-11-01T13:48:14.680Z",
+        "lastAccessedAt": "2026-11-01T13:48:14.720Z"
+      },
+      {
+        "id": "enr-hh-genai",
+        "userId": "user-hhusenappa",
+        "userEmail": "hhusenappa112@gmail.com",
+        "courseId": "course-generative-ai",
+        "courseTitle": "Generative AI & LLM Engineering: Transformers, Gemini 3.8, RAG & Agents",
+        "progress": 20,
+        "status": "IN_PROGRESS",
+        "completedLessons": [
+          "les-genai-1"
+        ],
+        "enrolledAt": "2026-11-01T13:48:14.680Z",
+        "lastAccessedAt": "2026-11-01T13:48:14.740Z"
+      }
+    ]
+  },
+  "quizResults": {
+    "hhusenappa112@gmail.com": [
+      {
+        "userId": "user-hhusenappa",
+        "userEmail": "hhusenappa112@gmail.com",
+        "courseId": "course-os-core",
+        "subjectTitle": "Operating Systems (OS) Core & Kernel Engineering",
+        "score": 95,
+        "passed": true,
+        "answers": {
+          "os-q1": "opt-a",
+          "os-q2": "opt-b"
+        },
+        "id": "quiz-1793540894795",
+        "submittedAt": "2026-11-01T13:48:14.795Z"
+      }
+    ]
+  },
+  "auditLogs": []
+}

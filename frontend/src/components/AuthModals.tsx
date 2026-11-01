@@ -44,8 +44,29 @@ export const AuthModals: React.FC = () => {
             {/* 1-Click Quick Demo Access */}
             <div className="mb-6 p-4 rounded-2xl bg-blue-50/70 border border-blue-200/60">
               <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900 mb-2">
-                1-Click Quick Demo Sign-in:
+                1-Click Quick Sign-in (MongoDB Active):
               </p>
+
+              {/* Husenappa H Dedicated 1-Click Button */}
+              <button
+                type="button"
+                onClick={() => loginWithEmail('hhusenappa112@gmail.com')}
+                className="w-full mb-2.5 p-2.5 rounded-xl bg-gradient-to-r from-slate-900 to-blue-950 text-white border border-amber-400/60 hover:border-amber-400 transition-all flex items-center justify-between shadow-xs cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg overflow-hidden bg-black shrink-0 border border-amber-400/50">
+                    <img src="/assets/developer-shekanna.jpg" alt="Husenappa" className="w-full h-full object-cover object-top" />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-black text-white">Husenappa H</p>
+                    <p className="text-[10px] text-amber-300 font-mono">hhusenappa112@gmail.com</p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-amber-400 text-slate-950">
+                  ⚡ 1-Click Sign In
+                </span>
+              </button>
+
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"

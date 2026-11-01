@@ -1339,6 +1339,22 @@ export const LearnerDashboard: React.FC = () => {
                         const calculatedScore = Math.round((earned / total) * 100);
                         setQuizScore(calculatedScore);
                         setQuizSubmitted(true);
+
+                        // Sync quiz submission to MongoDB backend
+                        fetch('http://127.0.0.1:5000/api/v1/auth/save-quiz', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            email: currentUser?.email || 'hhusenappa112@gmail.com',
+                            courseId: selectedQuizCourseId,
+                            subjectTitle: activeSubjectQuiz.subjectTitle,
+                            score: calculatedScore,
+                            passed: calculatedScore >= 70,
+                            answers: quizAnswers,
+                          }),
+                        }).catch((err) => {
+                          console.warn('[MongoDB Quiz Sync Notice]', err);
+                        });
                       }}
                       disabled={Object.keys(quizAnswers).length === 0}
                       className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"

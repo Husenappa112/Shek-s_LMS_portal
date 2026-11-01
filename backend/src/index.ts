@@ -8,6 +8,7 @@ import authRouter from './modules/auth/auth.routes.js';
 import coursesRouter from './modules/courses/courses.routes.js';
 import learnersRouter from './modules/learner/learner.routes.js';
 import aiRouter from './modules/ai/ai.routes.js';
+import { connectMongoDB, isConnected } from './lib/mongodb.js';
 
 dotenv.config();
 
@@ -19,6 +20,11 @@ app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
 
+// Connect to MongoDB
+connectMongoDB().catch((err) => {
+  console.warn('[MongoDB Initialization Notice]', err);
+});
+
 // Health check endpoint
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({
@@ -26,6 +32,7 @@ app.get('/api/health', (req: Request, res: Response) => {
     timestamp: new Date().toISOString(),
     service: "SHEK'sLMS API",
     version: '1.0.0',
+    database: isConnected() ? 'MongoDB (Connected)' : 'Resilient Persistent Store (Active)',
     portals: ['SUPER_ADMIN', 'ORG_ADMIN', 'TRAINER', 'LEARNER'],
   });
 });
@@ -38,6 +45,16 @@ app.use('/api/v1/ai', aiRouter);
 
 const server = app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`[SHEK'sLMS] API running on http://127.0.0.1:${PORT}`);
+  console.log(`[SHEK'sLMS] Database Driver: MongoDB (Mongoose 9.11.4)`);
+});
+
+server.on('error', (err: any) => {
+  if (err.code === 'EADDRINUSE') {
+    console.warn(`[SHEK'sLMS] Port ${PORT} is busy. Server instance is already bound or occupied.`);
+  } else {
+    console.error(`[SHEK'sLMS] Server runtime error:`, err);
+  }
 });
 
 export default app;
+
