@@ -47,16 +47,29 @@ export const HomePage: React.FC = () => {
         <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-6">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>IT Training · College Value-Added Courses · Corporate Staffing</span>
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            <div className="w-12 h-12 rounded-2xl overflow-hidden border border-amber-400/50 shadow-lg bg-black shrink-0">
+              <img
+                src={DEVELOPER_INFO.logoUrl}
+                alt="SHEK's LMS Logo"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>Official Portal: <strong>{DEVELOPER_INFO.website}</strong></span>
+            </div>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight sm:leading-none">
-            Transform Your IT Career with <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-emerald-300">SHEK'sLMS</span>
+            Transform Your IT Career with <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400">SHEK'sLMS</span>
           </h1>
 
-          <p className="mt-5 text-sm sm:text-base text-slate-300 leading-relaxed">
+          <p className="mt-3 text-xs sm:text-sm text-amber-200/90 font-serif italic">
+            "{DEVELOPER_INFO.motto}"
+          </p>
+
+          <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed">
             Inspired by E2E Management Services: Providing industry-aligned IT training, college value-added programs, live interactive batches, and guaranteed real-world industrial capstone projects for every course. All courses specially subsidized <strong>below ₹800</strong>.
           </p>
 
@@ -404,42 +417,50 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Developer & Leadership Spotlight - Male Shekanna H */}
-      <section className="bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 border border-blue-200/60 rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-8 shadow-xs">
+      <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 text-white rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl">
         <div className="space-y-3 max-w-xl">
-          <span className="text-[11px] font-bold text-blue-700 uppercase tracking-widest">
-            Founder &amp; Chief Architect Spotlight
-          </span>
-          <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold text-amber-400 uppercase tracking-widest bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full">
+              Founder &amp; Chief Architect
+            </span>
+            <span className="text-[11px] font-mono text-slate-300">
+              {DEVELOPER_INFO.website}
+            </span>
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             Designed &amp; Architected by {DEVELOPER_INFO.name} ({DEVELOPER_INFO.gender})
           </h3>
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             SHEK'sLMS was designed and engineered by {DEVELOPER_INFO.name} from Bengaluru, Karnataka. Built with high-scale multi-tenant data isolation, React 19, TypeScript, Express, SQLite/PostgreSQL Prisma ORM, and integrated AI intelligence.
           </p>
-          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-700 pt-2">
-            <span className="flex items-center gap-1.5 text-blue-700">
-              <Phone className="w-4 h-4 text-emerald-600" />
+          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-300 pt-2">
+            <span className="flex items-center gap-1.5 text-amber-300">
+              <Phone className="w-4 h-4 text-amber-400" />
               <span>Direct Call / WhatsApp: <strong>{DEVELOPER_INFO.phone}</strong></span>
             </span>
-            <span className="flex items-center gap-1.5 text-slate-600">
-              <Mail className="w-4 h-4 text-blue-600" />
+            <span className="flex items-center gap-1.5 text-slate-300">
+              <Mail className="w-4 h-4 text-amber-400" />
               <span>{DEVELOPER_INFO.email}</span>
             </span>
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-blue-100 shadow-md text-center shrink-0 w-full sm:w-72">
-          <img
-            src={DEVELOPER_INFO.avatarUrl}
-            alt={DEVELOPER_INFO.name}
-            className="w-20 h-20 rounded-full mx-auto object-cover ring-4 ring-blue-100 mb-3 shadow-md"
-          />
-          <h4 className="font-bold text-slate-900 text-sm">{DEVELOPER_INFO.name}</h4>
-          <p className="text-xs text-blue-600 font-medium">{DEVELOPER_INFO.title}</p>
+        <div className="bg-slate-800/90 p-6 rounded-2xl border border-slate-700/80 shadow-2xl text-center shrink-0 w-full sm:w-72">
+          <div className="w-28 h-36 mx-auto rounded-2xl overflow-hidden ring-4 ring-amber-400/40 mb-3 shadow-lg bg-black">
+            <img
+              src={DEVELOPER_INFO.avatarUrl}
+              alt={DEVELOPER_INFO.name}
+              className="w-full h-full object-cover object-top"
+            />
+          </div>
+          <h4 className="font-bold text-white text-base">{DEVELOPER_INFO.name}</h4>
+          <p className="text-xs text-amber-400 font-medium">{DEVELOPER_INFO.title}</p>
           <p className="text-[11px] text-slate-400 mt-0.5">{DEVELOPER_INFO.location}</p>
-          <div className="mt-4 pt-3 border-t border-slate-100">
+          <p className="text-[11px] font-mono text-blue-400 mt-1">{DEVELOPER_INFO.website}</p>
+          <div className="mt-4 pt-3 border-t border-slate-700/60">
             <a
               href={`tel:${DEVELOPER_INFO.phone}`}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition-colors w-full justify-center shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black bg-amber-500 text-slate-950 hover:bg-amber-400 transition-colors w-full justify-center shadow-md shadow-amber-500/20"
             >
               <Phone className="w-3.5 h-3.5" />
               <span>Call: {DEVELOPER_INFO.phone}</span>

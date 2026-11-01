@@ -19,9 +19,13 @@ export const DEVELOPER_INFO = {
   gender: 'Male',
   phone: '7022615394',
   email: 'shekanna@shekslms.com',
+  website: "www.shek'slms.com",
+  webUrl: "https://www.shekslms.com",
+  logoUrl: '/assets/sheks-logo.jpg',
+  motto: 'SOPHISTICATED. STRONG. YOU. — BE THE BEST VERSION OF YOU',
   title: 'Founder & Lead Architect',
   location: 'Bengaluru, Karnataka, India',
-  avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+  avatarUrl: '/assets/developer-shekanna.jpg',
 };
 
 export const DEMO_USERS: Record<string, User> = {
@@ -32,7 +36,7 @@ export const DEMO_USERS: Record<string, User> = {
     lastName: 'H',
     phone: '7022615394',
     role: 'SUPER_ADMIN',
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+    avatarUrl: '/assets/developer-shekanna.jpg',
     organizationName: 'SHEK\'s Global Platform HQ',
   },
   ORG_ADMIN: {

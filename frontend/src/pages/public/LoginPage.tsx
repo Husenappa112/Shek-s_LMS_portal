@@ -41,14 +41,18 @@ export const LoginPage: React.FC = () => {
 
           <div className="relative z-10 space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md">
-                <GraduationCap className="w-6 h-6" />
+              <div className="w-12 h-12 rounded-2xl overflow-hidden border border-amber-400/50 shadow-md bg-black shrink-0">
+                <img
+                  src={DEVELOPER_INFO.logoUrl}
+                  alt="SHEK's LMS Logo"
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div>
-                <span className="font-extrabold text-lg tracking-tight">
-                  SHEK's<span className="text-blue-400">LMS</span>
+                <span className="font-extrabold text-lg tracking-tight text-white">
+                  SHEK's<span className="text-amber-400">LMS</span>
                 </span>
-                <p className="text-[10px] text-slate-400 font-medium">Enterprise Learning Network</p>
+                <p className="text-[10px] text-amber-300 font-medium">{DEVELOPER_INFO.website}</p>
               </div>
             </div>
 
@@ -56,6 +60,9 @@ export const LoginPage: React.FC = () => {
               <h2 className="text-xl sm:text-2xl font-black text-white leading-tight">
                 Learner Workspace &amp; Progress Gateway
               </h2>
+              <p className="text-xs text-amber-200/80 font-serif italic mt-1">
+                "{DEVELOPER_INFO.motto}"
+              </p>
               <p className="text-xs text-slate-300 mt-2 leading-relaxed">
                 Log in with your email to unlock your personalized learning dataset, streak metrics, assigned capstone projects, and official credentials.
               </p>
@@ -71,20 +78,30 @@ export const LoginPage: React.FC = () => {
                 <span>Real-Time Syllabus &amp; Video Progress Tracking</span>
               </div>
               <div className="flex items-center gap-2.5">
-                <Award className="w-4 h-4 text-blue-400 shrink-0" />
+                <Award className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>Verifiable Course &amp; Capstone Project Certificates</span>
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 pt-8 mt-8 border-t border-slate-800/80 text-[11px] text-slate-400">
-            <p className="font-medium">
-              Architected by {DEVELOPER_INFO.name} ({DEVELOPER_INFO.gender})
-            </p>
-            <p className="flex items-center gap-1.5 mt-1 text-slate-400">
-              <Phone className="w-3.5 h-3.5 text-blue-400" />
-              <span>Contact: {DEVELOPER_INFO.phone}</span>
-            </p>
+          <div className="relative z-10 pt-6 mt-6 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center gap-3">
+            <div className="w-10 h-12 rounded-xl overflow-hidden border border-amber-400/40 shrink-0 bg-black">
+              <img
+                src={DEVELOPER_INFO.avatarUrl}
+                alt={DEVELOPER_INFO.name}
+                className="w-full h-full object-cover object-top"
+              />
+            </div>
+            <div>
+              <p className="font-bold text-white text-xs">
+                {DEVELOPER_INFO.name} ({DEVELOPER_INFO.gender})
+              </p>
+              <p className="text-[10px] text-amber-400 font-medium">Founder &amp; Chief Architect</p>
+              <p className="flex items-center gap-1.5 mt-0.5 text-slate-300">
+                <Phone className="w-3 h-3 text-amber-400" />
+                <span>{DEVELOPER_INFO.phone}</span>
+              </p>
+            </div>
           </div>
         </div>
 

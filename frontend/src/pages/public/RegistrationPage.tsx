@@ -77,13 +77,25 @@ export const RegistrationPage: React.FC = () => {
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 text-white p-8 sm:p-12 border border-slate-800 shadow-xl">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>Winter 2026 Batch Admissions Open · All Courses Priced Under ₹800</span>
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-amber-400/50 bg-black shrink-0">
+              <img
+                src={DEVELOPER_INFO.logoUrl}
+                alt="SHEK's LMS Logo"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>{DEVELOPER_INFO.website} · Winter 2026 Batch Admissions (&lt; ₹800)</span>
+            </div>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             Register for Industrial Training & Guaranteed Capstone Batches
           </h1>
+          <p className="mt-2 text-xs sm:text-sm text-amber-200/90 font-serif italic">
+            "{DEVELOPER_INFO.motto}"
+          </p>
           <p className="mt-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
             Inspired by E2E Management Services: Providing industry-certified IT training, college value-added programs, real-world hands-on project labs, and dedicated placement interview mentorship with Shekanna H.
           </p>

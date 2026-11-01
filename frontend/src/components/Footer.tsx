@@ -1,7 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  GraduationCap,
   Phone,
   Mail,
   MapPin,
@@ -28,42 +27,64 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDemoInfo }) => {
               onClick={() => setActiveNavTab('home')}
               className="flex items-center gap-3 cursor-pointer group"
             >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-500 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
-                <GraduationCap className="w-6 h-6" />
+              <div className="w-12 h-12 rounded-2xl overflow-hidden border border-amber-500/50 shadow-lg shadow-amber-500/10 group-hover:scale-105 transition-transform bg-black shrink-0">
+                <img
+                  src="/assets/sheks-logo.jpg"
+                  alt="SHEK's LMS Gold Logo"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <span className="font-black text-2xl tracking-tight text-white">
-                SHEK's<span className="text-blue-400">LMS</span>
-              </span>
+              <div>
+                <span className="font-black text-2xl tracking-tight text-white">
+                  SHEK's<span className="text-amber-400">LMS</span>
+                </span>
+                <p className="text-[11px] text-amber-400 font-semibold tracking-wide">
+                  www.shek'slms.com
+                </p>
+              </div>
             </div>
+
+            <p className="text-xs text-amber-200/80 font-serif italic tracking-wide">
+              "SOPHISTICATED. STRONG. YOU. — BE THE BEST VERSION OF YOU"
+            </p>
 
             <p className="text-slate-400 text-xs sm:text-sm leading-relaxed max-w-sm">
               The next-generation cloud-native Learning Management System built for corporate upskilling, automated AI assessment generation, and industrial capstone mentorship.
             </p>
 
-            {/* Prominent Developer Attribution Box */}
-            <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
-                  Principal Architect (Male)
-                </span>
-                <span className="text-xs font-bold text-white">Shekanna H</span>
+            {/* Prominent Developer Attribution Box with Photo */}
+            <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-4 flex gap-4 items-center">
+              <div className="w-16 h-20 rounded-xl overflow-hidden border border-amber-400/40 shrink-0 shadow-md">
+                <img
+                  src="/assets/developer-shekanna.jpg"
+                  alt="Shekanna H - Developer & Architect"
+                  className="w-full h-full object-cover object-top"
+                />
               </div>
-              <div className="text-xs text-slate-300 space-y-1">
-                <div className="flex items-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-blue-400" />
-                  <a href="tel:+917022615394" className="hover:text-white transition-colors">
-                    +91 7022615394
-                  </a>
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                    Lead Architect (Male)
+                  </span>
+                  <span className="text-xs font-bold text-white">Shekanna H</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-blue-400" />
-                  <a href="mailto:shekanna@shekslms.com" className="hover:text-white transition-colors">
-                    shekanna@shekslms.com
-                  </a>
-                </div>
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Bengaluru, Karnataka, India</span>
+                <div className="text-xs text-slate-300 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <a href="tel:+917022615394" className="hover:text-white transition-colors">
+                      +91 7022615394
+                    </a>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <a href="mailto:shekanna@shekslms.com" className="hover:text-white transition-colors truncate">
+                      shekanna@shekslms.com
+                    </a>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Bengaluru, Karnataka, India</span>
+                  </div>
                 </div>
               </div>
             </div>

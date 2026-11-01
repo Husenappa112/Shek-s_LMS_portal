@@ -64,9 +64,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
       {/* Top Announcement Bar */}
-      <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-900 text-white text-[11px] py-1.5 px-4 text-center font-medium">
-        <span>🚀 Winter 2026 Enterprise Batches Now Open with Guaranteed Industrial Projects. </span>
-        <span className="font-semibold underline ml-1">Architected by Shekanna H (Call: 7022615394)</span>
+      <div className="bg-gradient-to-r from-slate-950 via-blue-950 to-indigo-950 text-white text-[11px] py-1.5 px-4 text-center font-medium border-b border-amber-500/20">
+        <span className="text-amber-400 font-semibold">✨ Official LMS Portal: </span>
+        <a href="https://www.shekslms.com" target="_blank" rel="noopener noreferrer" className="font-bold underline hover:text-amber-300 mr-2">
+          www.shek'slms.com
+        </a>
+        <span className="hidden sm:inline text-slate-300">| Winter 2026 Enterprise Batches with Industrial Capstones | </span>
+        <span className="font-semibold text-blue-200 ml-1">Architected by Shekanna H (Call: +91 7022615394)</span>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -76,16 +80,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
             onClick={() => setActiveNavTab('home')}
             className="flex items-center gap-3 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-              <GraduationCap className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-amber-500/40 shadow-md shadow-amber-500/10 group-hover:scale-105 transition-transform bg-black flex items-center justify-center shrink-0">
+              <img
+                src="/assets/sheks-logo.jpg"
+                alt="SHEK's LMS Gold Logo"
+                className="w-full h-full object-cover"
+              />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-xl tracking-tight text-slate-900">
-                  SHEK's<span className="text-blue-600">LMS</span>
+                  SHEK's<span className="text-amber-600">LMS</span>
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                  Enterprise
+                <span className="text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300/60 hidden sm:inline-block">
+                  www.shek'slms.com
                 </span>
               </div>
               <p className="text-[10px] text-slate-500 font-medium">

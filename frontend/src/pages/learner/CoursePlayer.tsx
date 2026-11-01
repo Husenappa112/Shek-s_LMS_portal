@@ -72,6 +72,9 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ courseId, onBack }) 
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isCertOpen, setIsCertOpen] = useState(false);
 
+  // YouTube Demo toggle state
+  const [useYouTubeEmbed, setUseYouTubeEmbed] = useState(Boolean(course?.youtubeDemoId));
+
   if (!course || !activeLesson) {
     return (
       <div className="p-8 text-center">
@@ -300,13 +303,53 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ courseId, onBack }) 
                 {/* Content Rendering By Type */}
                 {activeLesson.type === 'VIDEO' && (
                   <div className="space-y-4">
+                    {course.youtubeDemoId && (
+                      <div className="flex flex-wrap items-center justify-between bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs gap-2">
+                        <span className="text-slate-400 font-semibold">Video Stream Source:</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setUseYouTubeEmbed(true)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                              useYouTubeEmbed
+                                ? 'bg-rose-600 text-white shadow-sm'
+                                : 'bg-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            YouTube Demo Lecture
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setUseYouTubeEmbed(false)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                              !useYouTubeEmbed
+                                ? 'bg-blue-600 text-white shadow-sm'
+                                : 'bg-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            Course MP4 Lab
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="relative aspect-video rounded-2xl overflow-hidden bg-black shadow-2xl border border-slate-800">
-                      <video
-                        src={activeLesson.contentUrl}
-                        controls
-                        className="w-full h-full object-cover"
-                        poster="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=800&q=80"
-                      />
+                      {useYouTubeEmbed && course.youtubeDemoId ? (
+                        <iframe
+                          src={`https://www.youtube.com/embed/${course.youtubeDemoId}?rel=0&modestbranding=1`}
+                          title={course.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="w-full h-full border-0"
+                        />
+                      ) : (
+                        <video
+                          src={activeLesson.contentUrl}
+                          controls
+                          className="w-full h-full object-cover"
+                          poster="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=800&q=80"
+                        />
+                      )}
                     </div>
                     {activeLesson.textContent && (
                       <div className="p-6 rounded-2xl bg-slate-950/60 border border-slate-800 text-slate-300 text-sm leading-relaxed whitespace-pre-wrap font-sans">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Award, CheckCircle2, Printer, Copy, ShieldCheck } from 'lucide-react';
+import { X, CheckCircle2, Printer, Copy, ShieldCheck } from 'lucide-react';
 import type { Certificate } from '../types';
 
 interface CertificateModalProps {
@@ -26,19 +26,29 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         </button>
 
         {/* Certificate Printable Area */}
-        <div className="border-8 border-double border-slate-200 rounded-2xl p-8 sm:p-12 text-center bg-gradient-to-b from-amber-50/30 via-white to-blue-50/20 relative overflow-hidden shadow-inner">
+        <div className="border-8 border-double border-amber-300/80 rounded-2xl p-8 sm:p-12 text-center bg-gradient-to-b from-amber-50/40 via-white to-blue-50/20 relative overflow-hidden shadow-inner">
           {/* Watermark / Brand Header */}
-          <div className="flex items-center justify-center gap-2 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
-              <Award className="w-6 h-6" />
+          <div className="flex flex-col items-center justify-center gap-2 mb-4">
+            <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-amber-500/60 shadow-lg bg-black">
+              <img
+                src="/assets/sheks-logo.jpg"
+                alt="SHEK's LMS Gold Emblem"
+                className="w-full h-full object-cover"
+              />
             </div>
-            <span className="font-bold text-xl tracking-wider text-slate-900 uppercase">
-              SHEK's<span className="text-blue-600">LMS</span>
+            <span className="font-extrabold text-2xl tracking-wider text-slate-900 uppercase">
+              SHEK's<span className="text-amber-600">LMS</span>
             </span>
+            <p className="text-[11px] font-bold text-amber-700 tracking-widest uppercase">
+              www.shek'slms.com
+            </p>
+            <p className="text-[10px] text-slate-500 font-serif italic">
+              "SOPHISTICATED. STRONG. YOU. — BE THE BEST VERSION OF YOU"
+            </p>
           </div>
 
           <p className="text-xs font-bold uppercase tracking-widest text-amber-600 mb-2">
-            Certificate of Achievement
+            Certificate of Achievement & Engineering Competency
           </p>
           <p className="text-xs text-slate-500 mb-6">This document formally certifies that</p>
 
@@ -47,14 +57,14 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
           </h2>
 
           <p className="text-xs text-slate-600 max-w-lg mx-auto leading-relaxed mb-4">
-            has successfully fulfilled all curriculum requirements, continuous assessments, and practical compliance examinations for
+            has successfully fulfilled all curriculum requirements, industrial capstone project submissions, continuous assessments, and practical technical examinations for
           </p>
 
           <h3 className="text-xl sm:text-2xl font-bold text-blue-900 max-w-xl mx-auto mb-6">
             {certificate.courseTitle}
           </h3>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-8 text-xs text-slate-600 pt-6 border-t border-slate-200">
+          <div className="grid grid-cols-2 sm:grid-cols-4 items-center justify-center gap-4 text-xs text-slate-600 pt-6 border-t border-slate-200">
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-400">Issued By</p>
               <p className="font-semibold text-slate-800">{certificate.organizationName}</p>
@@ -67,10 +77,15 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               <p className="text-[10px] uppercase font-bold text-slate-400">Assessment Score</p>
               <p className="font-semibold text-emerald-600">{certificate.grade}% Pass</p>
             </div>
+            <div>
+              <p className="text-[10px] uppercase font-bold text-slate-400">Lead Architect</p>
+              <p className="font-bold text-slate-900">Shekanna H (Founder)</p>
+              <p className="text-[9px] text-slate-400">+91 7022615394</p>
+            </div>
           </div>
 
           {/* Verification Badge */}
-          <div className="mt-8 pt-4 flex flex-col sm:flex-row items-center justify-between text-left text-[11px] text-slate-500 bg-white/70 p-3 rounded-xl border border-slate-200/60">
+          <div className="mt-8 pt-4 flex flex-col sm:flex-row items-center justify-between text-left text-[11px] text-slate-500 bg-white/80 p-3 rounded-xl border border-amber-200/60">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
               <span>
@@ -79,7 +94,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
             </div>
             <div className="flex items-center gap-1.5 text-emerald-700 font-semibold mt-2 sm:mt-0">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Cryptographically Verified</span>
+              <span>Verified at www.shek'slms.com</span>
             </div>
           </div>
         </div>
