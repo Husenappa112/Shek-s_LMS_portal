@@ -41,7 +41,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     'What is the SOP if the CEO asks for a wire transfer?',
   ];
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const query = textToSend || input;
     if (!query.trim()) return;
 
@@ -56,7 +56,39 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     if (!textToSend) setInput('');
     setIsTyping(true);
 
-    // Intelligent contextual response with source citation
+    // 1. Attempt live backend Gemini AI call
+    try {
+      const res = await fetch('http://127.0.0.1:5000/api/v1/ai/chat-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: query,
+          courseContext: `${courseTitle}${currentLessonTitle ? ' - Lesson: ' + currentLessonTitle : ''}`,
+        }),
+      });
+
+      if (res.ok) {
+        const result = await res.json();
+        if (result.success && result.data?.reply) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `ai-${Date.now()}`,
+              sender: 'ai',
+              text: result.data.reply,
+              sourceReference: result.data.source || `${courseTitle} — ${currentLessonTitle || 'Core Curriculum'}`,
+              timestamp: 'Just now',
+            },
+          ]);
+          setIsTyping(false);
+          return;
+        }
+      }
+    } catch {
+      // Backend temporarily offline, seamlessly fallback
+    }
+
+    // 2. Intelligent contextual response with source citation
     setTimeout(() => {
       let reply = '';
       let source = '';
@@ -75,7 +107,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
           'Never execute financial requests received via chat or external messaging. Corporate security compliance mandates out-of-band verification through internal enterprise communication channels and standard approvals.';
         source = 'Module 2 — Corporate Incident & Financial Verification Standard';
       } else {
-        reply = `Based on "${courseTitle}", always ensure you apply strict verification protocols, keep software updated, and complete continuous module assessments to retain security compliance.`;
+        reply = `Based on "${courseTitle}", ensure you apply strict verification protocols, complete hands-on terminal labs, and verify code quality before project defense.`;
         source = `Course Syllabus — ${currentLessonTitle || 'Core Curriculum'}`;
       }
 
@@ -89,7 +121,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
       setMessages((prev) => [...prev, aiMsg]);
       setIsTyping(false);
-    }, 600);
+    }, 400);
   };
 
   return (

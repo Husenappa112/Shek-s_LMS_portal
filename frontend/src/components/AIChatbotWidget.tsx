@@ -30,7 +30,7 @@ export const AIChatbotWidget: React.FC = () => {
     'How do mock interviews work?',
   ];
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const query = textToSend || input;
     if (!query.trim()) return;
 
@@ -44,60 +44,91 @@ export const AIChatbotWidget: React.FC = () => {
     if (!textToSend) setInput('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      let reply = '';
-      let source = '';
+    // 1. Attempt live Google Gemini 3.8 Flash response via backend API
+    try {
+      const res = await fetch('http://127.0.0.1:5000/api/v1/ai/chat-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: query,
+          courseTitle: "SHEK'sLMS Global Platform",
+          lessonContext:
+            "Architected by Shekanna H (+91 7022615394). Subsidized courses below ₹800 with live capstone projects, YouTube demos, interview placement, and verifiable certificates at www.shek'slms.com.",
+        }),
+      });
 
-      const lower = query.toLowerCase();
-
-      if (lower.includes('project') || lower.includes('capstone') || lower.includes('teach')) {
-        reply =
-          'Every course at SHEK\'sLMS includes an intensive 4-6 week Industrial Capstone Project. We teach via real-world scenarios: students design architecture, commit code to GitHub, attend 1-on-1 mentor code reviews, and defend their implementation in a live presentation.';
-        source = 'Curriculum & Project Pedagogy Framework';
-      } else if (lower.includes('price') || lower.includes('fee') || lower.includes('cost') || lower.includes('800')) {
-        reply =
-          'All courses on SHEK\'sLMS are specially subsidized and priced STRICTLY BELOW ₹800 (ranging from ₹499 to ₹799). For example: QA Automation is ₹499, Python Data Analytics is ₹599, AWS Cloud & DevOps is ₹699, and Full-Stack Web Dev is ₹749.';
-        source = 'Tuition & Subsidized Fees Registry';
-      } else if (lower.includes('demo') || lower.includes('youtube') || lower.includes('class')) {
-        reply =
-          'We provide free, high-yield YouTube demo classes for our top courses (including AWS Solutions Architect & DevOps, and Full-Stack React 19 / Node.js). You can watch them right on our Homepage and Course Catalog!';
-        source = 'Free YouTube Demo Masterclasses';
-      } else if (lower.includes('register') || lower.includes('enroll') || lower.includes('admission')) {
-        reply =
-          'You can register immediately via our Course Registration page! Select your preferred batch timing (Weekday Evening, Morning, or Weekend Fast-Track). All registrations are saved in our database with instant confirmation.';
-        source = 'Course Admissions & Batch Portal';
-      } else if (lower.includes('shekanna') || lower.includes('develop') || lower.includes('who') || lower.includes('phone') || lower.includes('contact')) {
-        reply =
-          'SHEK\'sLMS was designed and architected by Shekanna H (Male), Founder & Lead Architect based in Bengaluru. For platform inquiries, college value-added tie-ups, or batch support, call or WhatsApp Shekanna H at +91 7022615394.';
-        source = 'Platform Leadership & Architecture Registry';
-      } else if (lower.includes('fullstack') || lower.includes('typescript') || lower.includes('react') || lower.includes('schedule') || lower.includes('timing')) {
-        reply =
-          'Our "Full-Stack Web Development (React 19, TypeScript & Node.js)" course is priced at ₹749 and led by Shekanna H. Batches run Tue, Thu, Sat from 8:00 PM - 9:30 PM IST, starting November 18, 2026. A free YouTube demo is available on our homepage!';
-        source = 'Course Catalog: Full-Stack React 19';
-      } else if (lower.includes('interview') || lower.includes('placement')) {
-        reply =
-          'SHEK\'sLMS includes a built-in Technical Mock & Placement Interview schedule with a 94.8% placement record. Learners are paired with senior architects for live 1-on-1 mock interviews, scoring rubrics, and detailed feedback to guarantee job readiness.';
-        source = 'Placement & Interview Preparation Module';
-      } else if (lower.includes('aws') || lower.includes('cloud') || lower.includes('devops')) {
-        reply =
-          'The "AWS Certified Cloud Solutions Architect & DevOps Engineering" course is priced at ₹699 and instructed by Shekanna H. Watch our embedded YouTube demo on the homepage to start learning immediately!';
-        source = 'Course Catalog: AWS Cloud Architecture';
-      } else {
-        reply = `We offer ${courses.length} comprehensive enterprise tracks spanning AWS Cloud & DevOps, Full-Stack Web Dev, Python Data Analytics, Cybersecurity, Java Full-Stack, and QA Automation — all priced below ₹800.`;
-        source = 'SHEK\'sLMS Course Directory';
+      if (res.ok) {
+        const result = await res.json();
+        if (result.success && result.data?.reply) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `ai-${Date.now()}`,
+              sender: 'ai',
+              text: result.data.reply,
+              source: result.data.source || 'Google Gemini 3.8 Flash Live Engine',
+            },
+          ]);
+          setIsTyping(false);
+          return;
+        }
       }
+    } catch {
+      // Backend temporarily offline, use built-in domain intelligence
+    }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `ai-${Date.now()}`,
-          sender: 'ai',
-          text: reply,
-          source,
-        },
-      ]);
-      setIsTyping(false);
-    }, 500);
+    // 2. Intelligent domain fallback
+    let reply = '';
+    let source = '';
+    const lower = query.toLowerCase();
+
+    if (lower.includes('project') || lower.includes('capstone') || lower.includes('teach')) {
+      reply =
+        'Every course at SHEK\'sLMS includes an intensive 4-6 week Industrial Capstone Project. Students design architecture, commit code to GitHub, attend 1-on-1 mentor reviews with Shekanna H, and defend their implementation in a live presentation.';
+      source = 'Curriculum & Project Pedagogy Framework';
+    } else if (lower.includes('price') || lower.includes('fee') || lower.includes('cost') || lower.includes('800')) {
+      reply =
+        'All courses on SHEK\'sLMS are specially subsidized and priced STRICTLY BELOW ₹800 (ranging from ₹499 to ₹799). For example: QA Automation is ₹499, Python Data Analytics is ₹599, AWS Cloud & DevOps is ₹699, and Full-Stack Web Dev is ₹749.';
+      source = 'Tuition & Subsidized Fees Registry';
+    } else if (lower.includes('demo') || lower.includes('youtube') || lower.includes('class')) {
+      reply =
+        'We provide free, high-yield YouTube demo classes for our top courses (including AWS Solutions Architect & DevOps, and Full-Stack React 19 / Node.js). You can watch them directly on our homepage and in the course player!';
+      source = 'Free YouTube Demo Masterclasses';
+    } else if (lower.includes('register') || lower.includes('enroll') || lower.includes('admission')) {
+      reply =
+        'You can register immediately via our Course Registration page! Select your preferred batch timing (Weekday Evening, Morning, or Weekend Fast-Track). All registrations are saved in our database with instant confirmation.';
+      source = 'Course Admissions & Batch Portal';
+    } else if (lower.includes('shekanna') || lower.includes('develop') || lower.includes('who') || lower.includes('phone') || lower.includes('contact')) {
+      reply =
+        'SHEK\'sLMS was designed and architected by Shekanna H (Male), Founder & Lead Architect based in Bengaluru. For platform inquiries, college value-added tie-ups, or batch support, call or WhatsApp Shekanna H at +91 7022615394.';
+      source = 'Platform Leadership & Architecture Registry';
+    } else if (lower.includes('fullstack') || lower.includes('typescript') || lower.includes('react') || lower.includes('schedule') || lower.includes('timing')) {
+      reply =
+        'Our "Full-Stack Web Development (React 19, TypeScript & Node.js)" course is priced at ₹749 and led by Shekanna H. Batches run Tue, Thu, Sat from 8:00 PM - 9:30 PM IST, starting November 18, 2026. A free YouTube demo is available on our homepage!';
+      source = 'Course Catalog: Full-Stack React 19';
+    } else if (lower.includes('interview') || lower.includes('placement')) {
+      reply =
+        'SHEK\'sLMS includes an AI Mock Interview Studio and live technical interviews with a 94.8% placement record. Learners practice with real system design questions, receiving detailed rubric scores and feedback to guarantee job readiness.';
+      source = 'Placement & Interview Preparation Module';
+    } else if (lower.includes('aws') || lower.includes('cloud') || lower.includes('devops')) {
+      reply =
+        'The "AWS Certified Cloud Solutions Architect & DevOps Engineering" course is priced at ₹699 and instructed by Shekanna H. Watch our embedded YouTube demo on the homepage to start learning immediately!';
+      source = 'Course Catalog: AWS Cloud Architecture';
+    } else {
+      reply = `SHEK'sLMS offers ${courses.length} comprehensive enterprise tracks spanning AWS Cloud, Full-Stack Web Dev, Python Analytics, Cybersecurity, Java, and QA Automation — all below ₹800 with guaranteed projects and mentorship.`;
+      source = "SHEK'sLMS Course Directory";
+    }
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: reply,
+        source,
+      },
+    ]);
+    setIsTyping(false);
   };
 
   return (
