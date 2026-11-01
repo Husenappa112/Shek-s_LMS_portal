@@ -16,9 +16,7 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
-  UserCheck,
   Send,
-  Layers,
 } from 'lucide-react';
 
 interface ManagedUser {
