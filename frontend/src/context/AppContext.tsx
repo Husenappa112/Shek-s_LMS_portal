@@ -41,6 +41,14 @@ interface AppContextType {
   switchRole: (role: UserRole) => void;
   loginAs: (role: UserRole) => void;
   loginWithEmail: (email: string, password?: string) => void;
+  loginAsCustomUser: (params: {
+    name: string;
+    email: string;
+    role: UserRole;
+    organizationName?: string;
+    department?: string;
+    phone?: string;
+  }) => void;
   logout: () => void;
   courses: Course[];
   registrations: CourseRegistration[];
@@ -131,6 +139,46 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setIsLoggedIn(true);
       setActiveNavTab('portal');
     }
+    setAuthModalType(null);
+  };
+
+  const loginAsCustomUser = (params: {
+    name: string;
+    email: string;
+    role: UserRole;
+    organizationName?: string;
+    department?: string;
+    phone?: string;
+  }) => {
+    const parts = params.name.trim().split(' ');
+    const firstName = parts[0] || 'User';
+    const lastName = parts.slice(1).join(' ') || (params.role === 'LEARNER' ? 'Learner' : params.role === 'TRAINER' ? 'Instructor' : 'Admin');
+
+    let defaultAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80';
+    if (params.role === 'TRAINER') {
+      defaultAvatar = 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80';
+    } else if (params.role === 'ORG_ADMIN') {
+      defaultAvatar = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80';
+    }
+
+    const customUser: User = {
+      id: `user-${Date.now()}`,
+      email: params.email.trim(),
+      firstName,
+      lastName,
+      phone: params.phone || '7022615394',
+      role: params.role,
+      avatarUrl: defaultAvatar,
+      organizationName: params.organizationName || (params.role === 'ORG_ADMIN' ? 'Enterprise Technology Corp' : "SHEK's Learning Network"),
+      department: params.department || (params.role === 'LEARNER' ? 'Engineering & Technology' : params.role === 'TRAINER' ? 'L&D Faculty' : 'Executive Management'),
+      branch: 'Bengaluru Campus',
+    };
+
+    setCurrentUser(customUser);
+    setCurrentRole(params.role);
+    setIsLoggedIn(true);
+    setActiveCoursePlayerId(null);
+    setActiveNavTab('portal');
     setAuthModalType(null);
   };
 
@@ -275,6 +323,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         switchRole,
         loginAs,
         loginWithEmail,
+        loginAsCustomUser,
         logout,
         courses,
         registrations,

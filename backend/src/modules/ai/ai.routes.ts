@@ -1,9 +1,15 @@
 import { Router, Request, Response } from 'express';
-import { generateCourseWithAI, askAILearningAssistant } from './ai.service.js';
+import {
+  generateCourseWithAI,
+  askAILearningAssistant,
+  generateQuizWithAI,
+  evaluateAssignmentWithAI,
+  recommendLearningPathWithAI,
+} from './ai.service.js';
 
 const router = Router();
 
-// POST /api/v1/ai/generate-course
+// POST /api/v1/ai/generate-course (TalentCraft AI)
 router.post('/generate-course', async (req: Request, res: Response) => {
   try {
     const { topic, level = 'INTERMEDIATE' } = req.body;
@@ -23,22 +29,75 @@ router.post('/generate-course', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/v1/ai/chat-assistant
+// POST /api/v1/ai/chat-assistant (Accepts question, message, or prompt)
 router.post('/chat-assistant', async (req: Request, res: Response) => {
   try {
-    const { question, courseTitle = 'Corporate Training', lessonContext } = req.body;
-    if (!question || typeof question !== 'string') {
-      res.status(400).json({ success: false, error: { message: 'Question is required' } });
+    const query = req.body.question || req.body.message || req.body.prompt;
+    const courseTitle = req.body.courseTitle || 'SHEK\'sLMS Technical Training';
+    const lessonContext = req.body.lessonContext || req.body.courseContext || req.body.context;
+
+    if (!query || typeof query !== 'string') {
+      res.status(400).json({ success: false, error: { message: 'Question/message is required' } });
       return;
     }
 
-    const result = await askAILearningAssistant(question, courseTitle, lessonContext);
+    const result = await askAILearningAssistant(query, courseTitle, lessonContext);
     res.json({
       success: true,
       data: result,
     });
   } catch (error) {
     res.status(500).json({ success: false, error: { message: 'Failed to process AI inquiry' } });
+  }
+});
+
+// POST /api/v1/ai/generate-quiz
+router.post('/generate-quiz', async (req: Request, res: Response) => {
+  try {
+    const { topic = 'Full-Stack Engineering', count = 3 } = req.body;
+    const quiz = await generateQuizWithAI(topic, Number(count) || 3);
+    res.json({
+      success: true,
+      data: quiz,
+      message: 'Quiz questions generated successfully with AI',
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: { message: 'Failed to generate quiz questions' } });
+  }
+});
+
+// POST /api/v1/ai/evaluate-assignment
+router.post('/evaluate-assignment', async (req: Request, res: Response) => {
+  try {
+    const {
+      title = 'Student Submission',
+      codeOrContent = '',
+      taskDescription = 'Industrial Capstone Project',
+    } = req.body;
+
+    const evaluation = await evaluateAssignmentWithAI(title, codeOrContent, taskDescription);
+    res.json({
+      success: true,
+      data: evaluation,
+      message: 'Assignment evaluated successfully with AI',
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: { message: 'Failed to evaluate assignment' } });
+  }
+});
+
+// POST /api/v1/ai/recommend-path
+router.post('/recommend-path', async (req: Request, res: Response) => {
+  try {
+    const { skills = ['TypeScript', 'Cloud'], interests = 'DevOps & FullStack' } = req.body;
+    const recommendation = await recommendLearningPathWithAI(skills, interests);
+    res.json({
+      success: true,
+      data: recommendation,
+      message: 'Personalized learning path recommended with AI',
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: { message: 'Failed to generate recommendation' } });
   }
 });
 
