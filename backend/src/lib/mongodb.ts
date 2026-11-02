@@ -659,7 +659,7 @@ export async function saveUser(userData: any): Promise<any> {
       await UserModel.findOneAndUpdate(
         { email: normalizedEmail },
         { $set: record },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     } catch (e) {
       console.warn('[MongoDB] Save user error:', e);
@@ -697,7 +697,7 @@ export async function saveEnrollment(enrData: any): Promise<any> {
       await EnrollmentModel.findOneAndUpdate(
         { userEmail: email, courseId: enrData.courseId },
         { $set: enrData },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     } catch (e) {
       console.warn('[MongoDB] Save enrollment error:', e);
@@ -848,7 +848,7 @@ export async function updateUserRoleOrStatus(
       const dbDoc = await UserModel.findOneAndUpdate(
         { $or: [{ id: idOrEmail }, { email: normalized }] },
         { $set: updates },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       if (dbDoc) {
         user = { ...(user || {}), ...dbDoc, ...updates };
@@ -961,7 +961,7 @@ export async function saveCourse(courseData: any): Promise<any> {
       await CourseModel.findOneAndUpdate(
         { id: courseId },
         { $set: record },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     } catch (e) {
       console.warn('[MongoDB] Save course error:', e);
@@ -1007,7 +1007,7 @@ export async function updateCourse(id: string, updates: any): Promise<any | null
       const dbDoc = await CourseModel.findOneAndUpdate(
         { id },
         { $set: updatedRecord },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       if (dbDoc) return dbDoc;
     } catch (e) {
@@ -1066,7 +1066,7 @@ export async function updateUserFull(idOrEmail: string, updates: any): Promise<a
         await UserModel.findOneAndUpdate(
           { $or: [{ id: user.id }, { email: user.email.toLowerCase() }] },
           { $set: updatedUser },
-          { new: true }
+          { returnDocument: 'after' }
         );
       } catch (e) {
         console.warn('[MongoDB] updateUserFull error:', e);

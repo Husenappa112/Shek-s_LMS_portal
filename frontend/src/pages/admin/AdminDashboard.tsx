@@ -203,12 +203,24 @@ export const AdminDashboard: React.FC = () => {
 
   const [atRiskNudgeSent, setAtRiskNudgeSent] = useState<Record<string, boolean>>({});
 
+  // Resilient API Fetch Helper: Tries direct backend (port 5000) first, falls back to relative proxy
+  const fetchAdminApi = async (path: string, options?: RequestInit): Promise<Response> => {
+    try {
+      const directUrl = `http://127.0.0.1:5000${path.startsWith('/') ? path : '/' + path}`;
+      const res = await fetch(directUrl, options);
+      if (res.ok || res.status < 500) return res;
+    } catch {
+      // Direct connection failed, fall through to relative proxy
+    }
+    return fetch(path, options);
+  };
+
   // Sync live platform data dynamically from MongoDB backend APIs
   const fetchAllAdminData = async () => {
     setIsRefreshing(true);
     try {
       // 1. Live Dashboard Stats from MongoDB (Module A)
-      const statsRes = await fetch('/api/admin/dashboard/stats', {
+      const statsRes = await fetchAdminApi('/api/admin/dashboard/stats', {
         headers: { 'x-admin-key': 'SUPER_ADMIN' },
       });
       if (statsRes.ok) {
@@ -225,7 +237,7 @@ export const AdminDashboard: React.FC = () => {
       }
 
       // 2. Live Users from MongoDB (Module B)
-      const usersRes = await fetch('/api/admin/users', {
+      const usersRes = await fetchAdminApi('/api/admin/users', {
         headers: { 'x-admin-key': 'SUPER_ADMIN' },
       });
       if (usersRes.ok) {
@@ -254,7 +266,7 @@ export const AdminDashboard: React.FC = () => {
       }
 
       // 3. Live Courses from MongoDB (Module C)
-      const coursesRes = await fetch('/api/admin/courses', {
+      const coursesRes = await fetchAdminApi('/api/admin/courses', {
         headers: { 'x-admin-key': 'SUPER_ADMIN' },
       });
       if (coursesRes.ok) {
@@ -265,7 +277,7 @@ export const AdminDashboard: React.FC = () => {
       }
 
       // 4. Live Enrollments from MongoDB (Module D)
-      const enrollmentsRes = await fetch('/api/admin/enrollments', {
+      const enrollmentsRes = await fetchAdminApi('/api/admin/enrollments', {
         headers: { 'x-admin-key': 'SUPER_ADMIN' },
       });
       if (enrollmentsRes.ok) {
@@ -276,7 +288,7 @@ export const AdminDashboard: React.FC = () => {
       }
 
       // 5. Live Quiz Results from MongoDB (Module E)
-      const quizRes = await fetch('/api/admin/quiz-results', {
+      const quizRes = await fetchAdminApi('/api/admin/quiz-results', {
         headers: { 'x-admin-key': 'SUPER_ADMIN' },
       });
       if (quizRes.ok) {
@@ -314,7 +326,7 @@ export const AdminDashboard: React.FC = () => {
     setShowAddOrgModal(false);
 
     // Persist audit event in MongoDB
-    fetch('/api/v1/auth/audit-log', {
+    fetchAdminApi('/api/v1/auth/audit-log', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -330,7 +342,7 @@ export const AdminDashboard: React.FC = () => {
   // User Actions (Module B)
   const handleSaveUserEdit = async (userId: string, updates: Partial<ManagedUser>) => {
     try {
-      const res = await fetch(`/api/admin/users/${userId}`, {
+      const res = await fetchAdminApi(`/api/admin/users/${userId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
         body: JSON.stringify({
@@ -360,7 +372,7 @@ export const AdminDashboard: React.FC = () => {
   const handleToggleUserStatus = async (user: ManagedUser) => {
     const nextStatus = user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
     try {
-      const res = await fetch(`/api/admin/users/${user.id}/status`, {
+      const res = await fetchAdminApi(`/api/admin/users/${user.id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
         body: JSON.stringify({ status: nextStatus }),
@@ -381,7 +393,7 @@ export const AdminDashboard: React.FC = () => {
     );
 
     // Persist role change directly to MongoDB backend
-    fetch(`/api/admin/users/${id}`, {
+    fetchAdminApi(`/api/admin/users/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
       body: JSON.stringify({ role: newRole }),
@@ -392,7 +404,7 @@ export const AdminDashboard: React.FC = () => {
   const handleSaveCourse = async (courseData: Partial<AdminCourse>) => {
     try {
       if (selectedCourseForEdit) {
-        const res = await fetch(`/api/admin/courses/${selectedCourseForEdit.id}`, {
+        const res = await fetchAdminApi(`/api/admin/courses/${selectedCourseForEdit.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
           body: JSON.stringify(courseData),
@@ -403,7 +415,7 @@ export const AdminDashboard: React.FC = () => {
           fetchAllAdminData();
         }
       } else {
-        const res = await fetch('/api/admin/courses', {
+        const res = await fetchAdminApi('/api/admin/courses', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
           body: JSON.stringify(courseData),
@@ -421,7 +433,7 @@ export const AdminDashboard: React.FC = () => {
 
   const handleToggleCoursePublish = async (courseId: string) => {
     try {
-      const res = await fetch(`/api/admin/courses/${courseId}/publish`, {
+      const res = await fetchAdminApi(`/api/admin/courses/${courseId}/publish`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
       });
@@ -438,7 +450,7 @@ export const AdminDashboard: React.FC = () => {
   const handleDeleteCourse = async (courseId: string) => {
     if (!window.confirm('Are you sure you want to delete this course from MongoDB?')) return;
     try {
-      const res = await fetch(`/api/admin/courses/${courseId}`, {
+      const res = await fetchAdminApi(`/api/admin/courses/${courseId}`, {
         method: 'DELETE',
         headers: { 'x-admin-key': 'SUPER_ADMIN' },
       });
@@ -527,7 +539,7 @@ export const AdminDashboard: React.FC = () => {
 
   const handleDownloadDbBackup = async () => {
     try {
-      const res = await fetch('/api/v1/auth/all-data');
+      const res = await fetchAdminApi('/api/v1/auth/all-data');
       if (res.ok) {
         const payload = await res.json();
         const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
@@ -547,7 +559,7 @@ export const AdminDashboard: React.FC = () => {
 
   const handleInspectDb = async () => {
     try {
-      const res = await fetch('/api/v1/auth/all-data');
+      const res = await fetchAdminApi('/api/v1/auth/all-data');
       if (res.ok) {
         const payload = await res.json();
         setDbDump(payload.data || payload);

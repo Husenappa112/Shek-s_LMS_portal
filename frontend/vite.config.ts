@@ -15,6 +15,16 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:5000',
         changeOrigin: true,
+        secure: false,
+        configure: (proxy, _options) => {
+          proxy.on('error', (err, _req, res) => {
+            console.warn('[Vite Proxy Notice]', err.message);
+            if (res && 'writeHead' in res && !(res as any).headersSent) {
+              (res as any).writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ success: false, error: { message: 'Proxy backend offline or busy' } }));
+            }
+          });
+        },
       },
     },
   },
@@ -25,6 +35,7 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:5000',
         changeOrigin: true,
+        secure: false,
       },
     },
   },
