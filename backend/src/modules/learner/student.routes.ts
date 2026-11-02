@@ -60,6 +60,36 @@ function resolveStudentIdentifier(req: Request): string {
 }
 
 /**
+ * GET /api/student/me
+ * Returns authenticated student profile document (without password hash)
+ */
+router.get('/me', async (req: Request, res: Response) => {
+  try {
+    const identifier = resolveStudentIdentifier(req);
+    const user = (await findUserByEmail(identifier)) || (await findUserById(identifier));
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'STUDENT_NOT_FOUND', message: `No student record found for: ${identifier}` },
+      });
+      return;
+    }
+
+    const { passwordHash, ...safeUser } = user;
+    res.json({
+      success: true,
+      data: safeUser,
+    });
+  } catch (error: any) {
+    console.error('[Student Routes] /me error:', error);
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: error?.message || 'Failed to fetch student profile' },
+    });
+  }
+});
+
+/**
  * GET /api/student/dashboard
  * Full consolidated student dashboard dataset from MongoDB
  */

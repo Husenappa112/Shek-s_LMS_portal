@@ -225,7 +225,7 @@ async function _askAILearningAssistantInternal(
       const performance = await getStudentPerformance(studentIdentifier);
       const enrollments = await findEnrollmentsByUserIdOrEmail(studentIdentifier);
       const quizResults = await findQuizResultsByUserIdOrEmail(studentIdentifier);
-      const displayName = user ? `${user.firstName} ${user.lastName}` : 'Shekanna H';
+      const displayName = user ? `${user.firstName} ${user.lastName}` : (studentIdentifier.includes('hhusenappa') ? 'Husenappa H' : 'Learner');
 
       if (lower.includes('quiz') || lower.includes('score') || lower.includes('average') || lower.includes('assessment') || lower.includes('test')) {
         if (performance.averageQuizScore !== null) {

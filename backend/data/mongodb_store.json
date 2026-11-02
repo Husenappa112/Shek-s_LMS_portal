@@ -3,7 +3,7 @@
     "hhusenappa112@gmail.com": {
       "id": "user-hhusenappa",
       "email": "hhusenappa112@gmail.com",
-      "firstName": "Shekanna",
+      "firstName": "Husenappa",
       "lastName": "H",
       "phone": "7022615394",
       "role": "LEARNER",
@@ -12,8 +12,8 @@
       "department": "Core Software Architecture",
       "branch": "Bengaluru Campus",
       "status": "ACTIVE",
-      "createdAt": "2026-11-02T09:45:18.203Z",
-      "lastLoginAt": "2026-11-02T09:45:18.203Z"
+      "createdAt": "2026-11-02T10:45:00.886Z",
+      "lastLoginAt": "2026-11-02T10:45:00.886Z"
     },
     "shekanna@shekslms.com": {
       "id": "user-shekanna",
@@ -27,8 +27,21 @@
       "department": "Executive Board",
       "branch": "Bengaluru HQ",
       "status": "ACTIVE",
-      "createdAt": "2026-11-02T09:45:18.203Z",
-      "lastLoginAt": "2026-11-02T09:45:18.211Z"
+      "createdAt": "2026-11-02T10:45:00.886Z",
+      "lastLoginAt": "2026-11-02T10:45:00.898Z"
+    },
+    "freshstudent@shekslms.com": {
+      "id": "user-1793615265717",
+      "email": "freshstudent@shekslms.com",
+      "firstName": "Fresh",
+      "lastName": "Student",
+      "phone": "7022615394",
+      "role": "LEARNER",
+      "organizationName": "SHEK's Global Platform",
+      "department": "Engineering",
+      "status": "ACTIVE",
+      "avatarUrl": "/assets/developer-shekanna.jpg",
+      "lastLoginAt": "2026-11-02T10:27:45.717Z"
     }
   },
   "courses": {
@@ -319,8 +332,8 @@
           "les-os-3",
           "les-os-4"
         ],
-        "enrolledAt": "2026-11-02T09:45:18.241Z",
-        "lastAccessedAt": "2026-11-02T09:45:18.242Z"
+        "enrolledAt": "2026-11-02T10:45:00.902Z",
+        "lastAccessedAt": "2026-11-02T10:45:00.902Z"
       },
       {
         "id": "enr-hh-dsa",
@@ -334,8 +347,8 @@
           "les-dsa-1",
           "les-dsa-2"
         ],
-        "enrolledAt": "2026-11-02T09:45:18.241Z",
-        "lastAccessedAt": "2026-11-02T09:45:18.273Z"
+        "enrolledAt": "2026-11-02T10:45:00.902Z",
+        "lastAccessedAt": "2026-11-02T10:45:00.905Z"
       },
       {
         "id": "enr-hh-mern",
@@ -349,8 +362,8 @@
           "les-mern-1",
           "les-mern-2"
         ],
-        "enrolledAt": "2026-11-02T09:45:18.241Z",
-        "lastAccessedAt": "2026-11-02T09:45:18.306Z"
+        "enrolledAt": "2026-11-02T10:45:00.902Z",
+        "lastAccessedAt": "2026-11-02T10:45:00.908Z"
       },
       {
         "id": "enr-hh-genai",
@@ -363,8 +376,8 @@
         "completedLessons": [
           "les-genai-1"
         ],
-        "enrolledAt": "2026-11-02T09:45:18.241Z",
-        "lastAccessedAt": "2026-11-02T09:45:18.329Z"
+        "enrolledAt": "2026-11-02T10:45:00.902Z",
+        "lastAccessedAt": "2026-11-02T10:45:00.910Z"
       }
     ]
   },

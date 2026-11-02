@@ -285,7 +285,7 @@ export async function seedDefaultData() {
     {
       id: 'user-hhusenappa',
       email: 'hhusenappa112@gmail.com',
-      firstName: 'Shekanna',
+      firstName: 'Husenappa',
       lastName: 'H',
       phone: '7022615394',
       role: 'LEARNER',
