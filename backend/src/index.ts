@@ -8,6 +8,7 @@ import authRouter from './modules/auth/auth.routes.js';
 import coursesRouter from './modules/courses/courses.routes.js';
 import learnersRouter from './modules/learner/learner.routes.js';
 import aiRouter from './modules/ai/ai.routes.js';
+import adminRouter from './modules/admin/admin.routes.js';
 import { connectMongoDB, isConnected } from './lib/mongodb.js';
 
 dotenv.config();
@@ -42,6 +43,8 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/courses', coursesRouter);
 app.use('/api/v1/learners', learnersRouter);
 app.use('/api/v1/ai', aiRouter);
+app.use('/api/admin', adminRouter);
+app.use('/api/v1/admin', adminRouter);
 
 const server = app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`[SHEK'sLMS] API running on http://127.0.0.1:${PORT}`);

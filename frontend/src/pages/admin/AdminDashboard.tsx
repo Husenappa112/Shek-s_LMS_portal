@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
-import { INITIAL_ORGS } from '../../data/mockData';
+import { INITIAL_ORGS, INITIAL_COURSES } from '../../data/mockData';
 import type { Organization, UserRole } from '../../types';
 import {
   Building2,
@@ -32,28 +32,38 @@ import {
   Award,
   Search,
   ExternalLink,
+  Edit,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpDown,
+  BookOpen,
 } from 'lucide-react';
-
-interface ManagedUser {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  phone?: string;
-  department?: string;
-  branch?: string;
-  organization: string;
-  status: 'ACTIVE' | 'SUSPENDED';
-  completedCourses: number;
-  lastActive: string;
-  source?: 'MONGODB' | 'STORE' | 'SEED';
-}
+import { AdminOverviewTab } from './AdminOverviewTab';
+import { AdminCoursesTab } from './AdminCoursesTab';
+import { AdminEnrollmentsTab } from './AdminEnrollmentsTab';
+import { AdminQuizzesTab } from './AdminQuizzesTab';
+import { UserProfileModal } from './UserProfileModal';
+import { UserEditModal } from './UserEditModal';
+import { CourseModal } from './CourseModal';
+import type { ManagedUser, AdminCourse, AdminEnrollment, AdminQuizResult, DashboardStats } from './types';
 
 export const AdminDashboard: React.FC = () => {
   const { skills, auditLogs, setActiveCoursePlayerId, courses, registrations } = useApp();
   const [activeTab, setActiveTab] = useState<
-    'tenants' | 'users' | 'registrations' | 'skills' | 'intelligence' | 'audit' | 'reports' | 'system'
-  >('tenants');
+    | 'overview'
+    | 'users'
+    | 'courses'
+    | 'enrollments'
+    | 'quizzes'
+    | 'reports'
+    | 'tenants'
+    | 'registrations'
+    | 'skills'
+    | 'intelligence'
+    | 'audit'
+    | 'system'
+  >('overview');
   const [orgs, setOrgs] = useState<Organization[]>(INITIAL_ORGS);
   const [showAddOrgModal, setShowAddOrgModal] = useState(false);
   const [orgName, setOrgName] = useState('');
@@ -66,7 +76,42 @@ export const AdminDashboard: React.FC = () => {
   const [showDbDumpModal, setShowDbDumpModal] = useState<boolean>(false);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [pdfGeneratedNotice, setPdfGeneratedNotice] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+
+  // Live MongoDB Aggregated Statistics (Module A)
+  const [dashboardStats, setDashboardStats] = useState<DashboardStats>({
+    totalUsers: 2,
+    totalStudents: 1,
+    totalInstructors: 1,
+    totalAdministrators: 1,
+    totalCourses: 15,
+    totalEnrollments: 4,
+    activeLearners: 1,
+    completedCourses: 0,
+    averageAssessmentScores: 95,
+  });
+
+  // Course & Enrollment State (Modules C, D, E)
+  const [adminCourses, setAdminCourses] = useState<AdminCourse[]>(INITIAL_COURSES as any);
+  const [adminEnrollments, setAdminEnrollments] = useState<AdminEnrollment[]>([]);
+  const [adminQuizResults, setAdminQuizResults] = useState<AdminQuizResult[]>([]);
+
+  // Modals State
+  const [selectedUserForView, setSelectedUserForView] = useState<ManagedUser | null>(null);
+  const [selectedUserForEdit, setSelectedUserForEdit] = useState<ManagedUser | null>(null);
+  const [showCourseModal, setShowCourseModal] = useState<boolean>(false);
+  const [selectedCourseForEdit, setSelectedCourseForEdit] = useState<AdminCourse | null>(null);
+
+  // User Management State & Filters (Module B)
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
+  const [userRoleFilter, setUserRoleFilter] = useState<string>('ALL');
+  const [userStatusFilter, setUserStatusFilter] = useState<string>('ALL');
+  const [userDeptFilter, setUserDeptFilter] = useState<string>('ALL');
+  const [userSortBy, setUserSortBy] = useState<'name' | 'email' | 'role' | 'status' | 'createdAt'>('name');
+  const [userSortOrder, setUserSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [userCurrentPage, setUserCurrentPage] = useState<number>(1);
+  const userPageSize = 6;
 
   // User Management State (Pre-seeded with Shekanna H and Super Admin Shekanna H)
   const [usersList, setUsersList] = useState<ManagedUser[]>([
@@ -156,49 +201,99 @@ export const AdminDashboard: React.FC = () => {
     },
   ]);
 
-  const [userRoleFilter, setUserRoleFilter] = useState<string>('ALL');
   const [atRiskNudgeSent, setAtRiskNudgeSent] = useState<Record<string, boolean>>({});
 
-  // Sync users dynamically from MongoDB backend API
-  useEffect(() => {
-    const fetchDbUsers = async () => {
-      try {
-        const res = await fetch('/api/v1/auth/users');
-        if (res.ok) {
-          const payload = await res.json();
-          if (payload.database) {
-            setDbStatusLabel(payload.database);
-            setIsDbConnected(payload.database.includes('MongoDB') || payload.database.includes('Connected'));
-          }
-          if (Array.isArray(payload.data) && payload.data.length > 0) {
-            const dbUsers: ManagedUser[] = payload.data.map((u: any) => ({
-              id: u.id,
-              name: u.name,
-              email: u.email,
-              role: (u.role || 'LEARNER') as UserRole,
-              phone: u.phone || '7022615394',
-              department: u.department || 'Core Software Architecture',
-              branch: u.branch || 'Bengaluru Campus',
-              organization: u.organizationName || "SHEK's Global Platform",
-              status: u.status === 'ACTIVE' ? 'ACTIVE' : 'SUSPENDED',
-              completedCourses: u.email.toLowerCase() === 'hhusenappa112@gmail.com' ? 4 : u.role === 'SUPER_ADMIN' ? 9 : 2,
-              lastActive: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
-              source: 'MONGODB',
-            }));
-
-            setUsersList((prev) => {
-              const dbEmails = new Set(dbUsers.map((u) => u.email.toLowerCase()));
-              const nonDuplicateSeed = prev.filter((u) => !dbEmails.has(u.email.toLowerCase()));
-              return [...dbUsers, ...nonDuplicateSeed];
-            });
+  // Sync live platform data dynamically from MongoDB backend APIs
+  const fetchAllAdminData = async () => {
+    setIsRefreshing(true);
+    try {
+      // 1. Live Dashboard Stats from MongoDB (Module A)
+      const statsRes = await fetch('/api/admin/dashboard/stats', {
+        headers: { 'x-admin-key': 'SUPER_ADMIN' },
+      });
+      if (statsRes.ok) {
+        const statsPayload = await statsRes.json();
+        if (statsPayload.data) {
+          setDashboardStats(statsPayload.data);
+          if (statsPayload.data.database) {
+            setDbStatusLabel(statsPayload.data.database);
+            setIsDbConnected(
+              statsPayload.data.database.includes('MongoDB') || statsPayload.data.database.includes('Connected')
+            );
           }
         }
-      } catch (err) {
-        console.warn('Backend API /api/v1/auth/users using pre-loaded database cache.');
       }
-    };
 
-    fetchDbUsers();
+      // 2. Live Users from MongoDB (Module B)
+      const usersRes = await fetch('/api/admin/users', {
+        headers: { 'x-admin-key': 'SUPER_ADMIN' },
+      });
+      if (usersRes.ok) {
+        const usersPayload = await usersRes.json();
+        if (Array.isArray(usersPayload.data) && usersPayload.data.length > 0) {
+          const dbUsers: ManagedUser[] = usersPayload.data.map((u: any) => ({
+            id: u.id,
+            name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+            firstName: u.firstName || '',
+            lastName: u.lastName || '',
+            email: u.email,
+            role: (u.role || 'LEARNER') as UserRole,
+            phone: u.phone || '7022615394',
+            department: u.department || 'Core Software Architecture',
+            branch: u.branch || 'Bengaluru Campus',
+            organization: u.organizationName || "SHEK's Global Platform",
+            status: u.status === 'ACTIVE' ? 'ACTIVE' : u.status === 'INACTIVE' ? 'INACTIVE' : 'SUSPENDED',
+            completedCourses: u.completedCourses || (u.email.toLowerCase() === 'hhusenappa112@gmail.com' ? 4 : u.role === 'SUPER_ADMIN' ? 9 : 2),
+            lastActive: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
+            createdAt: u.createdAt,
+            source: 'MONGODB',
+          }));
+
+          setUsersList(dbUsers);
+        }
+      }
+
+      // 3. Live Courses from MongoDB (Module C)
+      const coursesRes = await fetch('/api/admin/courses', {
+        headers: { 'x-admin-key': 'SUPER_ADMIN' },
+      });
+      if (coursesRes.ok) {
+        const coursesPayload = await coursesRes.json();
+        if (Array.isArray(coursesPayload.data) && coursesPayload.data.length > 0) {
+          setAdminCourses(coursesPayload.data);
+        }
+      }
+
+      // 4. Live Enrollments from MongoDB (Module D)
+      const enrollmentsRes = await fetch('/api/admin/enrollments', {
+        headers: { 'x-admin-key': 'SUPER_ADMIN' },
+      });
+      if (enrollmentsRes.ok) {
+        const enrPayload = await enrollmentsRes.json();
+        if (Array.isArray(enrPayload.data) && enrPayload.data.length > 0) {
+          setAdminEnrollments(enrPayload.data);
+        }
+      }
+
+      // 5. Live Quiz Results from MongoDB (Module E)
+      const quizRes = await fetch('/api/admin/quiz-results', {
+        headers: { 'x-admin-key': 'SUPER_ADMIN' },
+      });
+      if (quizRes.ok) {
+        const quizPayload = await quizRes.json();
+        if (Array.isArray(quizPayload.data) && quizPayload.data.length > 0) {
+          setAdminQuizResults(quizPayload.data);
+        }
+      }
+    } catch (err) {
+      console.warn('Backend API notice fetching MongoDB admin data:', err);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAllAdminData();
   }, []);
 
   const handleAddOrg = (e: React.FormEvent) => {
@@ -232,24 +327,52 @@ export const AdminDashboard: React.FC = () => {
     setOrgName('');
   };
 
-  const toggleUserStatus = (id: string) => {
-    let nextStatus: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE';
-    setUsersList((prev) =>
-      prev.map((u) => {
-        if (u.id === id) {
-          nextStatus = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-          return { ...u, status: nextStatus };
-        }
-        return u;
-      })
-    );
+  // User Actions (Module B)
+  const handleSaveUserEdit = async (userId: string, updates: Partial<ManagedUser>) => {
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
+        body: JSON.stringify({
+          firstName: updates.firstName,
+          lastName: updates.lastName,
+          phone: updates.phone,
+          department: updates.department,
+          branch: updates.branch,
+          role: updates.role,
+          organizationName: updates.organization,
+          status: updates.status,
+        }),
+      });
 
-    // Persist status change directly to MongoDB backend
-    fetch(`/api/v1/auth/users/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: nextStatus }),
-    }).catch((err) => console.warn('Could not sync status change with MongoDB:', err));
+      if (res.ok) {
+        setToastMessage(`User profile updated successfully in MongoDB.`);
+        setTimeout(() => setToastMessage(null), 4000);
+        fetchAllAdminData();
+      } else {
+        alert('Failed to update user profile in MongoDB.');
+      }
+    } catch (err) {
+      console.error('Save user error:', err);
+    }
+  };
+
+  const handleToggleUserStatus = async (user: ManagedUser) => {
+    const nextStatus = user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        setToastMessage(`Account for ${user.email} changed to ${nextStatus} in MongoDB.`);
+        setTimeout(() => setToastMessage(null), 4000);
+        fetchAllAdminData();
+      }
+    } catch (err) {
+      console.warn('Status toggle error:', err);
+    }
   };
 
   const changeUserRole = (id: string, newRole: UserRole) => {
@@ -258,26 +381,146 @@ export const AdminDashboard: React.FC = () => {
     );
 
     // Persist role change directly to MongoDB backend
-    fetch(`/api/v1/auth/users/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+    fetch(`/api/admin/users/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
       body: JSON.stringify({ role: newRole }),
     }).catch((err) => console.warn('Could not sync role change with MongoDB:', err));
   };
 
+  // Course Actions (Module C)
+  const handleSaveCourse = async (courseData: Partial<AdminCourse>) => {
+    try {
+      if (selectedCourseForEdit) {
+        const res = await fetch(`/api/admin/courses/${selectedCourseForEdit.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
+          body: JSON.stringify(courseData),
+        });
+        if (res.ok) {
+          setToastMessage(`Course "${courseData.title}" updated in MongoDB.`);
+          setTimeout(() => setToastMessage(null), 4000);
+          fetchAllAdminData();
+        }
+      } else {
+        const res = await fetch('/api/admin/courses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
+          body: JSON.stringify(courseData),
+        });
+        if (res.ok) {
+          setToastMessage(`Course "${courseData.title}" created in MongoDB.`);
+          setTimeout(() => setToastMessage(null), 4000);
+          fetchAllAdminData();
+        }
+      }
+    } catch (err) {
+      alert('Failed to save course in MongoDB.');
+    }
+  };
+
+  const handleToggleCoursePublish = async (courseId: string) => {
+    try {
+      const res = await fetch(`/api/admin/courses/${courseId}/publish`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': 'SUPER_ADMIN' },
+      });
+      if (res.ok) {
+        setToastMessage('Course publish status updated in MongoDB.');
+        setTimeout(() => setToastMessage(null), 4000);
+        fetchAllAdminData();
+      }
+    } catch (err) {
+      console.warn('Publish toggle error:', err);
+    }
+  };
+
+  const handleDeleteCourse = async (courseId: string) => {
+    if (!window.confirm('Are you sure you want to delete this course from MongoDB?')) return;
+    try {
+      const res = await fetch(`/api/admin/courses/${courseId}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-key': 'SUPER_ADMIN' },
+      });
+      if (res.ok) {
+        setToastMessage('Course removed from MongoDB.');
+        setTimeout(() => setToastMessage(null), 4000);
+        fetchAllAdminData();
+      }
+    } catch (err) {
+      console.warn('Delete course error:', err);
+    }
+  };
+
+  // CSV Export for Users (All 11 Mandatory Fields)
   const handleExportCSV = () => {
-    const csvHeader = 'ID,Name,Email,Phone,Department,Branch,Role,Organization,Status,CompletedCourses,LastActive,Source\n';
+    const csvHeader = 'User ID,First Name,Last Name,Email,Phone,Role,Organization,Department,Branch,Status,Created At,Last Login\n';
     const csvRows = usersList
-      .map(
-        (u) =>
-          `"${u.id}","${u.name}","${u.email}","${u.phone || '7022615394'}","${u.department || 'Engineering'}","${u.branch || 'Bengaluru'}","${u.role}","${u.organization}","${u.status}",${u.completedCourses},"${u.lastActive}","${u.source || 'MONGODB'}"`
-      )
+      .map((u) => {
+        const fn = u.firstName || u.name.split(' ')[0] || '';
+        const ln = u.lastName || u.name.split(' ').slice(1).join(' ') || '';
+        return `"${u.id}","${fn}","${ln}","${u.email}","${u.phone || '7022615394'}","${u.role}","${u.organization}","${u.department || 'Software Architecture'}","${u.branch || 'Bengaluru Campus'}","${u.status}","${u.createdAt || ''}","${u.lastActive}"`;
+      })
       .join('\n');
     const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `sheks-lms-users-mongodb-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // CSV Export for Courses (Module C)
+  const handleExportCoursesCSV = () => {
+    const csvHeader = 'Course ID,Title,Category,Instructor,Duration,Price,Status,Enrollments,Level\n';
+    const rows = adminCourses
+      .map(
+        (c) =>
+          `"${c.id}","${c.title}","${c.category}","${c.instructor}","${c.duration || '8 Weeks'}","${c.price || 'Free'}","${c.status}","${c.enrolledLearnersCount || 0}","${c.level}"`
+      )
+      .join('\n');
+    const blob = new Blob([csvHeader + rows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sheks-lms-courses-mongodb-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // CSV Export for Enrollments (Module D)
+  const handleExportEnrollmentsCSV = () => {
+    const csvHeader = 'Enrollment ID,Student Name,Email,Course Title,Progress %,Status,Enrolled Date,Last Accessed\n';
+    const rows = adminEnrollments
+      .map(
+        (e) =>
+          `"${e.id}","${e.studentName}","${e.studentEmail}","${e.courseTitle}","${e.progress}%","${e.status}","${e.enrolledAt}","${e.lastAccessedAt}"`
+      )
+      .join('\n');
+    const blob = new Blob([csvHeader + rows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sheks-lms-enrollments-mongodb-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // CSV Export for Quiz Results (Module E)
+  const handleExportQuizzesCSV = () => {
+    const csvHeader = 'Result ID,Student Name,Email,Subject,Score %,Passed,Submitted Date\n';
+    const rows = adminQuizResults
+      .map(
+        (q) =>
+          `"${q.id}","${q.studentName}","${q.userEmail}","${q.subjectTitle}","${q.score}%","${q.passed ? 'PASSED' : 'FAILED'}","${q.submittedAt}"`
+      )
+      .join('\n');
+    const blob = new Blob([csvHeader + rows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sheks-lms-quiz-results-mongodb-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -335,16 +578,45 @@ export const AdminDashboard: React.FC = () => {
     setAtRiskNudgeSent((prev) => ({ ...prev, [learnerName]: true }));
   };
 
-  const filteredUsers = usersList.filter((u) => {
-    const matchesRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
-    const matchesSearch =
-      !userSearchQuery ||
-      u.name.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
-      (u.phone && u.phone.includes(userSearchQuery)) ||
-      (u.department && u.department.toLowerCase().includes(userSearchQuery.toLowerCase()));
-    return matchesRole && matchesSearch;
-  });
+  // Unique departments for filter dropdown
+  const departments = useMemo(() => {
+    const set = new Set<string>();
+    usersList.forEach((u) => {
+      if (u.department) set.add(u.department);
+    });
+    return Array.from(set);
+  }, [usersList]);
+
+  // Filtered and sorted users for User Management (Module B)
+  const filteredUsers = useMemo(() => {
+    return usersList
+      .filter((u) => {
+        const matchesRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
+        const matchesStatus = userStatusFilter === 'ALL' || u.status === userStatusFilter;
+        const matchesDept = userDeptFilter === 'ALL' || (u.department && u.department.toLowerCase() === userDeptFilter.toLowerCase());
+        const matchesSearch =
+          !userSearchQuery ||
+          u.name.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
+          u.email.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
+          (u.phone && u.phone.includes(userSearchQuery)) ||
+          (u.department && u.department.toLowerCase().includes(userSearchQuery.toLowerCase())) ||
+          (u.id && u.id.toLowerCase().includes(userSearchQuery.toLowerCase()));
+        return matchesRole && matchesStatus && matchesDept && matchesSearch;
+      })
+      .sort((a, b) => {
+        const valA = (a as any)[userSortBy] || '';
+        const valB = (b as any)[userSortBy] || '';
+        if (valA < valB) return userSortOrder === 'asc' ? -1 : 1;
+        if (valA > valB) return userSortOrder === 'asc' ? 1 : -1;
+        return 0;
+      });
+  }, [usersList, userRoleFilter, userStatusFilter, userDeptFilter, userSearchQuery, userSortBy, userSortOrder]);
+
+  const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / userPageSize));
+  const paginatedUsers = filteredUsers.slice(
+    (userCurrentPage - 1) * userPageSize,
+    userCurrentPage * userPageSize
+  );
 
   return (
     <div className="space-y-8 animate-in fade-in">
@@ -376,6 +648,15 @@ export const AdminDashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={fetchAllAdminData}
+            disabled={isRefreshing}
+            title="Fetch live platform data from MongoDB backend"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>Refresh Data</span>
+          </button>
           <button
             onClick={handleInspectDb}
             title="Inspect raw users and progress collections directly in MongoDB"
@@ -468,15 +749,15 @@ export const AdminDashboard: React.FC = () => {
       {/* Admin Sub-Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200">
         <button
-          onClick={() => setActiveTab('tenants')}
+          onClick={() => setActiveTab('overview')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-            activeTab === 'tenants'
+            activeTab === 'overview'
               ? 'bg-blue-600 text-white shadow-sm'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
           }`}
         >
-          <Building className="w-4 h-4" />
-          <span>Tenants & Workspaces ({orgs.length})</span>
+          <Activity className="w-4 h-4 text-emerald-400" />
+          <span>Dashboard Overview</span>
         </button>
 
         <button
@@ -488,55 +769,43 @@ export const AdminDashboard: React.FC = () => {
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>User & Role Directory</span>
+          <span>User Management ({usersList.length})</span>
         </button>
 
         <button
-          onClick={() => setActiveTab('registrations')}
+          onClick={() => setActiveTab('courses')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-            activeTab === 'registrations'
+            activeTab === 'courses'
               ? 'bg-blue-600 text-white shadow-sm'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
           }`}
         >
-          <GraduationCap className="w-4 h-4" />
-          <span>Course Registrations ({registrations.length})</span>
+          <BookOpen className="w-4 h-4 text-amber-400" />
+          <span>Course Management ({adminCourses.length})</span>
         </button>
 
         <button
-          onClick={() => setActiveTab('skills')}
+          onClick={() => setActiveTab('enrollments')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-            activeTab === 'skills'
+            activeTab === 'enrollments'
               ? 'bg-blue-600 text-white shadow-sm'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
           }`}
         >
-          <Target className="w-4 h-4" />
-          <span>Skills & Competency Matrix</span>
+          <GraduationCap className="w-4 h-4 text-indigo-400" />
+          <span>Enrollments ({adminEnrollments.length})</span>
         </button>
 
         <button
-          onClick={() => setActiveTab('intelligence')}
+          onClick={() => setActiveTab('quizzes')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-            activeTab === 'intelligence'
+            activeTab === 'quizzes'
               ? 'bg-blue-600 text-white shadow-sm'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
           }`}
         >
-          <Sparkles className="w-4 h-4" />
-          <span>Training Intelligence & Predictive Risk</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('audit')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-            activeTab === 'audit'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Shield className="w-4 h-4" />
-          <span>Security Audit Trail ({auditLogs.length})</span>
+          <Award className="w-4 h-4 text-purple-400" />
+          <span>Assessments ({adminQuizResults.length})</span>
         </button>
 
         <button
@@ -552,6 +821,66 @@ export const AdminDashboard: React.FC = () => {
         </button>
 
         <button
+          onClick={() => setActiveTab('tenants')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'tenants'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <Building className="w-4 h-4" />
+          <span>Tenants ({orgs.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('registrations')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'registrations'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <UserCheck className="w-4 h-4" />
+          <span>Student Admissions ({registrations.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('skills')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'skills'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <Target className="w-4 h-4" />
+          <span>Skills Matrix</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('intelligence')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'intelligence'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Predictive Risk</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('audit')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'audit'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <Shield className="w-4 h-4" />
+          <span>Audit Trail ({auditLogs.length})</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('system')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
             activeTab === 'system'
@@ -560,9 +889,17 @@ export const AdminDashboard: React.FC = () => {
           }`}
         >
           <Sliders className="w-4 h-4 text-purple-400" />
-          <span>White-Labeling & System Admin</span>
+          <span>System Admin</span>
         </button>
       </div>
+
+      {/* TAB 0: DASHBOARD OVERVIEW (MODULE A) */}
+      {activeTab === 'overview' && (
+        <AdminOverviewTab
+          stats={dashboardStats}
+          onNavigateTab={(tab) => setActiveTab(tab as any)}
+        />
+      )}
 
       {/* TAB 1: TENANTS & WORKSPACES */}
       {activeTab === 'tenants' && (
@@ -620,156 +957,357 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: USER & ROLE DIRECTORY */}
+      {/* TAB: USER MANAGEMENT (MODULE B - 11 FIELDS & FULL CONTROLS) */}
       {activeTab === 'users' && (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs animate-in fade-in space-y-4">
-          <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900">User & Access Management</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Live MongoDB Store
-                </span>
+          <div className="p-5 border-b border-slate-100 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-slate-900">User Management & Role Directory</h2>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Live MongoDB Sync ({filteredUsers.length} Users)
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  11-field comprehensive identity store with zero-trust privilege management, status control, and live MongoDB integration.
+                </p>
               </div>
-              <p className="text-xs text-slate-500">
-                Manage roles, account credentials, phone contacts, and compliance completions across organizations
-              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleExportCSV}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shadow-2xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export Users CSV</span>
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
+
+            {/* Filter & Search Bar */}
+            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+              <div className="relative flex-1 min-w-[220px]">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={userSearchQuery}
-                  onChange={(e) => setUserSearchQuery(e.target.value)}
-                  placeholder="Search user, email, phone (7022615394)..."
-                  className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 w-52 sm:w-64"
+                  onChange={(e) => {
+                    setUserSearchQuery(e.target.value);
+                    setUserCurrentPage(1);
+                  }}
+                  placeholder="Search by name, email, phone (7022615394), user ID..."
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
                 />
               </div>
 
-              <select
-                value={userRoleFilter}
-                onChange={(e) => setUserRoleFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Roles</option>
-                <option value="SUPER_ADMIN">Super Admin</option>
-                <option value="ORG_ADMIN">Org Admin</option>
-                <option value="TRAINER">Trainer</option>
-                <option value="LEARNER">Learner</option>
-              </select>
+              {/* Role Filter */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500">Role:</span>
+                <select
+                  value={userRoleFilter}
+                  onChange={(e) => {
+                    setUserRoleFilter(e.target.value);
+                    setUserCurrentPage(1);
+                  }}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                >
+                  <option value="ALL">All Roles</option>
+                  <option value="SUPER_ADMIN">Super Admin</option>
+                  <option value="ORG_ADMIN">Org Admin</option>
+                  <option value="TRAINER">Trainer</option>
+                  <option value="LEARNER">Learner</option>
+                </select>
+              </div>
 
-              <button
-                onClick={handleExportCSV}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
-              </button>
+              {/* Status Filter */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500">Status:</span>
+                <select
+                  value={userStatusFilter}
+                  onChange={(e) => {
+                    setUserStatusFilter(e.target.value);
+                    setUserCurrentPage(1);
+                  }}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                  <option value="SUSPENDED">Suspended</option>
+                </select>
+              </div>
+
+              {/* Department Filter */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500">Dept:</span>
+                <select
+                  value={userDeptFilter}
+                  onChange={(e) => {
+                    setUserDeptFilter(e.target.value);
+                    setUserCurrentPage(1);
+                  }}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                >
+                  <option value="ALL">All Departments</option>
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Sort By & Order */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500">Sort:</span>
+                <select
+                  value={userSortBy}
+                  onChange={(e) => setUserSortBy(e.target.value as any)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                >
+                  <option value="name">Name</option>
+                  <option value="email">Email</option>
+                  <option value="role">Role</option>
+                  <option value="status">Status</option>
+                  <option value="createdAt">Created Date</option>
+                </select>
+                <button
+                  onClick={() => setUserSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
+                  title={`Toggle sort order (Current: ${userSortOrder.toUpperCase()})`}
+                  className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-2xs"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
+          {/* 11 Mandatory Fields Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+              <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-100">
                 <tr>
-                  <th className="p-4">User</th>
-                  <th className="p-4">Contact (Email & Phone)</th>
-                  <th className="p-4">Department & Campus</th>
-                  <th className="p-4">Role & Privilege</th>
-                  <th className="p-4">Organization</th>
-                  <th className="p-4">Tracks</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-right">Actions</th>
+                  <th className="p-3.5">1. User ID</th>
+                  <th className="p-3.5">2. First Name</th>
+                  <th className="p-3.5">3. Last Name</th>
+                  <th className="p-3.5">4. Email Address</th>
+                  <th className="p-3.5">5. Phone Number</th>
+                  <th className="p-3.5">6. Role</th>
+                  <th className="p-3.5">7. Organization</th>
+                  <th className="p-3.5">8. Department</th>
+                  <th className="p-3.5">9. Branch</th>
+                  <th className="p-3.5">10. Status</th>
+                  <th className="p-3.5">11. Created / Last Login</th>
+                  <th className="p-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="p-4 font-bold text-slate-900">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
-                          {u.name.charAt(0)}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-slate-900">{u.name}</span>
-                            {u.source === 'MONGODB' && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                MongoDB
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-slate-400 font-normal">ID: {u.id}</span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1 font-mono text-[11px] text-slate-700">
-                          <Mail className="w-3 h-3 text-slate-400" />
-                          <span>{u.email}</span>
-                        </div>
-                        <div className="flex items-center gap-1 text-[11px] text-slate-500 font-mono">
-                          <Phone className="w-3 h-3 text-blue-500" />
-                          <span>{u.phone || '7022615394'}</span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="text-slate-800 font-medium">{u.department || 'Software Architecture'}</div>
-                      <div className="text-[11px] text-slate-400">{u.branch || 'Bengaluru Campus'}</div>
-                    </td>
-                    <td className="p-4">
-                      <select
-                        value={u.role}
-                        disabled={u.email === 'shekanna@shekslms.com'}
-                        onChange={(e) => changeUserRole(u.id, e.target.value as UserRole)}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase cursor-pointer border ${
-                          u.role === 'SUPER_ADMIN'
-                            ? 'bg-purple-50 text-purple-700 border-purple-200'
-                            : u.role === 'ORG_ADMIN'
-                            ? 'bg-blue-50 text-blue-700 border-blue-200'
-                            : u.role === 'TRAINER'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                        }`}
-                      >
-                        <option value="SUPER_ADMIN">Super Admin</option>
-                        <option value="ORG_ADMIN">Org Admin</option>
-                        <option value="TRAINER">Trainer</option>
-                        <option value="LEARNER">Learner</option>
-                      </select>
-                    </td>
-                    <td className="p-4 text-slate-700 font-medium">{u.organization}</td>
-                    <td className="p-4 font-semibold text-slate-800">{u.completedCourses} enrolled</td>
-                    <td className="p-4">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          u.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {u.status}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right">
-                      {u.role !== 'SUPER_ADMIN' && (
-                        <button
-                          onClick={() => toggleUserStatus(u.id)}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 hover:bg-slate-100 transition-colors"
-                        >
-                          {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                        </button>
-                      )}
+                {paginatedUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={12} className="p-8 text-center text-slate-400">
+                      No users match the selected filters or search query.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedUsers.map((u) => {
+                    const firstName = u.firstName || u.name.split(' ')[0] || '';
+                    const lastName = u.lastName || u.name.split(' ').slice(1).join(' ') || '';
+                    return (
+                      <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
+                        {/* 1. User ID */}
+                        <td className="p-3.5">
+                          <span className="font-mono text-[11px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-bold">
+                            {u.id}
+                          </span>
+                        </td>
+
+                        {/* 2. First Name */}
+                        <td className="p-3.5 font-bold text-slate-900">
+                          {firstName}
+                        </td>
+
+                        {/* 3. Last Name */}
+                        <td className="p-3.5 font-bold text-slate-900">
+                          {lastName}
+                        </td>
+
+                        {/* 4. Email */}
+                        <td className="p-3.5 font-mono text-[11px] text-slate-700">
+                          {u.email}
+                        </td>
+
+                        {/* 5. Phone */}
+                        <td className="p-3.5 font-mono text-[11px] text-slate-800 font-semibold">
+                          {u.phone || '7022615394'}
+                        </td>
+
+                        {/* 6. Role */}
+                        <td className="p-3.5">
+                          <select
+                            value={u.role}
+                            disabled={u.email === 'shekanna@shekslms.com'}
+                            onChange={(e) => changeUserRole(u.id, e.target.value as UserRole)}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase cursor-pointer border ${
+                              u.role === 'SUPER_ADMIN'
+                                ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                : u.role === 'ORG_ADMIN'
+                                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                : u.role === 'TRAINER'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                            }`}
+                          >
+                            <option value="SUPER_ADMIN">Super Admin</option>
+                            <option value="ORG_ADMIN">Org Admin</option>
+                            <option value="TRAINER">Trainer</option>
+                            <option value="LEARNER">Learner</option>
+                          </select>
+                        </td>
+
+                        {/* 7. Organization */}
+                        <td className="p-3.5 text-slate-800 font-medium">
+                          {u.organization}
+                        </td>
+
+                        {/* 8. Department */}
+                        <td className="p-3.5 text-slate-700">
+                          {u.department || 'Core Software Architecture'}
+                        </td>
+
+                        {/* 9. Branch */}
+                        <td className="p-3.5 text-slate-600 text-[11px]">
+                          {u.branch || 'Bengaluru Campus'}
+                        </td>
+
+                        {/* 10. Status */}
+                        <td className="p-3.5">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              u.status === 'ACTIVE'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : u.status === 'SUSPENDED'
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-slate-100 text-slate-600 border border-slate-200'
+                            }`}
+                          >
+                            {u.status}
+                          </span>
+                        </td>
+
+                        {/* 11. Created At / Last Login */}
+                        <td className="p-3.5 text-slate-500 text-[11px]">
+                          <div>{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'Active'}</div>
+                          <div className="text-[10px] text-slate-400">Seen: {u.lastActive}</div>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="p-3.5 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => setSelectedUserForView(u)}
+                              title="View Full User Profile & Enrolled Courses"
+                              className="p-1.5 rounded-lg border border-slate-200 hover:bg-blue-50 text-slate-600 hover:text-blue-600 transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setSelectedUserForEdit(u)}
+                              title="Edit User Information in MongoDB"
+                              className="p-1.5 rounded-lg border border-slate-200 hover:bg-amber-50 text-slate-600 hover:text-amber-600 transition-colors"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            {u.role !== 'SUPER_ADMIN' && (
+                              <button
+                                onClick={() => handleToggleUserStatus(u)}
+                                title={u.status === 'ACTIVE' ? 'Suspend User Account' : 'Activate User Account'}
+                                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                                  u.status === 'ACTIVE'
+                                    ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
+                                    : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                                }`}
+                              >
+                                {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Bar */}
+          <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span className="text-xs text-slate-500">
+              Showing {(userCurrentPage - 1) * userPageSize + 1} to{' '}
+              {Math.min(userCurrentPage * userPageSize, filteredUsers.length)} of {filteredUsers.length} users
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setUserCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={userCurrentPage === 1}
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              {Array.from({ length: totalUserPages }, (_, i) => i + 1).map((pageNum) => (
+                <button
+                  key={pageNum}
+                  onClick={() => setUserCurrentPage(pageNum)}
+                  className={`w-7 h-7 rounded-lg text-xs font-bold transition-all ${
+                    userCurrentPage === pageNum
+                      ? 'bg-blue-600 text-white'
+                      : 'border border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ))}
+
+              <button
+                onClick={() => setUserCurrentPage((p) => Math.min(totalUserPages, p + 1))}
+                disabled={userCurrentPage === totalUserPages}
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
+      )}
+
+      {/* TAB: COURSE MANAGEMENT (MODULE C) */}
+      {activeTab === 'courses' && (
+        <AdminCoursesTab
+          courses={adminCourses}
+          onOpenCreateModal={() => {
+            setSelectedCourseForEdit(null);
+            setShowCourseModal(true);
+          }}
+          onOpenEditModal={(c) => {
+            setSelectedCourseForEdit(c);
+            setShowCourseModal(true);
+          }}
+          onTogglePublish={handleToggleCoursePublish}
+          onDeleteCourse={handleDeleteCourse}
+        />
+      )}
+
+      {/* TAB: ENROLLMENT TRACKING (MODULE D) */}
+      {activeTab === 'enrollments' && (
+        <AdminEnrollmentsTab enrollments={adminEnrollments} />
+      )}
+
+      {/* TAB: ASSESSMENT & QUIZ MANAGEMENT (MODULE E) */}
+      {activeTab === 'quizzes' && (
+        <AdminQuizzesTab quizResults={adminQuizResults} />
       )}
 
       {/* TAB: COURSE REGISTRATIONS (LIVE STUDENT DATABASE) */}
@@ -1125,13 +1663,38 @@ export const AdminDashboard: React.FC = () => {
                 Real-time metrics on course completion rates, assessment pass percentages, learning velocity, and student compliance.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleExportCSV}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                title="Export all registered users with 11 mandatory identity fields"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shadow-2xs"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Export Analytics CSV</span>
+                <span>Users CSV</span>
+              </button>
+              <button
+                onClick={handleExportCoursesCSV}
+                title="Export all MongoDB courses and curricula"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shadow-2xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Courses CSV</span>
+              </button>
+              <button
+                onClick={handleExportEnrollmentsCSV}
+                title="Export live student enrollment records"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shadow-2xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Enrollments CSV</span>
+              </button>
+              <button
+                onClick={handleExportQuizzesCSV}
+                title="Export quiz marks and assessment results"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shadow-2xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Quizzes CSV</span>
               </button>
               <button
                 onClick={handleGeneratePdfReport}
@@ -1792,6 +2355,47 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* User Profile Modal (Module B) */}
+      <UserProfileModal
+        user={selectedUserForView}
+        onClose={() => setSelectedUserForView(null)}
+        onEdit={(u) => {
+          setSelectedUserForView(null);
+          setSelectedUserForEdit(u);
+        }}
+        onToggleStatus={handleToggleUserStatus}
+      />
+
+      {/* User Edit Modal (Module B) */}
+      <UserEditModal
+        user={selectedUserForEdit}
+        onClose={() => setSelectedUserForEdit(null)}
+        onSave={handleSaveUserEdit}
+      />
+
+      {/* Course Create/Edit Modal (Module C) */}
+      {showCourseModal && (
+        <CourseModal
+          course={selectedCourseForEdit}
+          onClose={() => setShowCourseModal(false)}
+          onSave={handleSaveCourse}
+        />
+      )}
+
+      {/* Real-time Toast Notifications */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 border border-slate-700 text-xs">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span className="font-medium">{toastMessage}</span>
+          <button
+            onClick={() => setToastMessage(null)}
+            className="text-slate-400 hover:text-white ml-2 text-xs font-bold"
+          >
+            ✕
+          </button>
         </div>
       )}
     </div>
