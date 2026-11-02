@@ -1,17 +1,16 @@
+import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import dotenv from 'dotenv';
 
 import authRouter from './modules/auth/auth.routes.js';
 import coursesRouter from './modules/courses/courses.routes.js';
 import learnersRouter from './modules/learner/learner.routes.js';
+import studentRouter from './modules/learner/student.routes.js';
 import aiRouter from './modules/ai/ai.routes.js';
 import adminRouter from './modules/admin/admin.routes.js';
 import { connectMongoDB, isConnected } from './lib/mongodb.js';
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -42,6 +41,8 @@ app.get('/api/health', (req: Request, res: Response) => {
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/courses', coursesRouter);
 app.use('/api/v1/learners', learnersRouter);
+app.use('/api/student', studentRouter);
+app.use('/api/v1/student', studentRouter);
 app.use('/api/v1/ai', aiRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/v1/admin', adminRouter);

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Sparkles, Send, BookOpen, Bot, User } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 
 interface Message {
   id: string;
@@ -22,11 +23,15 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   courseTitle,
   currentLessonTitle,
 }) => {
+  const { currentUser } = useApp();
+  const studentName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Shekanna H';
+  const studentEmail = currentUser?.email || 'hhusenappa112@gmail.com';
+
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'm1',
       sender: 'ai',
-      text: `Hello Arjun! I am your AI Learning Assistant for "${courseTitle}". Ask me any conceptual question or policy clarification about your training material, and I will cite the exact course section.`,
+      text: `Hello ${studentName}! I am your AI Learning Assistant for "${courseTitle}". Ask me any conceptual question or policy clarification about your training material, and I will cite the exact course section.`,
       timestamp: 'Just now',
     },
   ]);
@@ -52,6 +57,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
       timestamp: 'Just now',
     };
 
+    const currentHistory = [...messages, userMsg];
     setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInput('');
     setIsTyping(true);
@@ -60,10 +66,15 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     try {
       const res = await fetch('http://127.0.0.1:5000/api/v1/ai/chat-assistant', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-email': studentEmail,
+        },
         body: JSON.stringify({
           message: query,
           courseContext: `${courseTitle}${currentLessonTitle ? ' - Lesson: ' + currentLessonTitle : ''}`,
+          history: currentHistory.map((m) => ({ sender: m.sender, text: m.text })),
+          userEmail: studentEmail,
         }),
       });
 

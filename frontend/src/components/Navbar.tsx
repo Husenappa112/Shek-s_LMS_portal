@@ -65,7 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenDemoInfo }) => {
     { role: 'SUPER_ADMIN', label: 'Super Admin (Shekanna H)', icon: Shield, color: 'text-purple-600 bg-purple-50' },
     { role: 'ORG_ADMIN', label: 'Org Admin', icon: Building, color: 'text-blue-600 bg-blue-50' },
     { role: 'TRAINER', label: 'Trainer (Ananya)', icon: Briefcase, color: 'text-emerald-600 bg-emerald-50' },
-    { role: 'LEARNER', label: 'Learner (Arjun)', icon: GraduationCap, color: 'text-amber-600 bg-amber-50' },
+    { role: 'LEARNER', label: 'Learner (Shekanna H)', icon: GraduationCap, color: 'text-amber-600 bg-amber-50' },
   ];
 
   const currentRoleConfig = roles.find((r) => r.role === currentRole) || roles[3];

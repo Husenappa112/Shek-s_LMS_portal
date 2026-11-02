@@ -35,13 +35,20 @@ router.post('/chat-assistant', async (req: Request, res: Response) => {
     const query = req.body.question || req.body.message || req.body.prompt;
     const courseTitle = req.body.courseTitle || 'SHEK\'sLMS Technical Training';
     const lessonContext = req.body.lessonContext || req.body.courseContext || req.body.context;
+    const history = req.body.history || req.body.messages || [];
+    const userEmail = req.body.userEmail || req.headers['x-user-email'] || req.body.email;
+    const userId = req.body.userId || req.headers['x-user-id'] || req.body.id;
 
     if (!query || typeof query !== 'string') {
       res.status(400).json({ success: false, error: { message: 'Question/message is required' } });
       return;
     }
 
-    const result = await askAILearningAssistant(query, courseTitle, lessonContext);
+    const result = await askAILearningAssistant(query, courseTitle, lessonContext, {
+      history: Array.isArray(history) ? history : [],
+      userEmail: typeof userEmail === 'string' ? userEmail : undefined,
+      userId: typeof userId === 'string' ? userId : undefined,
+    });
     res.json({
       success: true,
       data: result,

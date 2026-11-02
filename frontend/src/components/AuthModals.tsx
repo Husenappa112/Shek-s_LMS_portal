@@ -87,7 +87,7 @@ export const AuthModals: React.FC = () => {
                 >
                   <GraduationCap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   <div className="truncate">
-                    <p className="text-xs font-bold text-slate-900 truncate">Arjun Verma</p>
+                    <p className="text-xs font-bold text-slate-900 truncate">Shekanna H</p>
                     <p className="text-[9px] text-amber-600 font-semibold">Learner</p>
                   </div>
                 </button>

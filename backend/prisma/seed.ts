@@ -88,14 +88,14 @@ async function main() {
 
   // 7. Learner
   const learner = await prisma.user.upsert({
-    where: { email: 'learner@acme.com' },
+    where: { email: 'hhusenappa112@gmail.com' },
     update: {},
     create: {
       organizationId: acmeOrg.id,
-      email: 'learner@acme.com',
+      email: 'hhusenappa112@gmail.com',
       passwordHash: defaultPasswordHash,
-      firstName: 'Arjun',
-      lastName: 'Verma',
+      firstName: 'Shekanna',
+      lastName: 'H',
       role: 'LEARNER',
       status: 'ACTIVE',
       departmentId: techDept.id,

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Send, Bot, Sparkles, User, BookOpen } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 
 interface ChatMessage {
   id: string;
@@ -9,6 +10,7 @@ interface ChatMessage {
 }
 
 export const AIChatbotWidget: React.FC = () => {
+  const { currentUser } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -38,20 +40,28 @@ export const AIChatbotWidget: React.FC = () => {
       text: query,
     };
 
+    const currentHistory = [...messages, userMsg];
     setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInput('');
     setIsTyping(true);
 
-    // 1. Attempt live Google Gemini 3.8 Flash response via backend API
+    const studentEmail = currentUser?.email || 'hhusenappa112@gmail.com';
+
+    // 1. Attempt live Google Gemini response via backend API
     try {
       const res = await fetch('http://127.0.0.1:5000/api/v1/ai/chat-assistant', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-email': studentEmail,
+        },
         body: JSON.stringify({
           question: query,
           courseTitle: "SHEK'sLMS Global Platform",
           lessonContext:
             "Architected by Shekanna H (+91 7022615394). Subsidized courses below ₹800 with live capstone projects, YouTube demos, interview placement, and verifiable certificates at www.shek'slms.com.",
+          history: currentHistory.map((m) => ({ sender: m.sender, text: m.text })),
+          userEmail: studentEmail,
         }),
       });
 

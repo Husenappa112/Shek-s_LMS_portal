@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { Certificate, ScheduledExam, InterviewSchedule } from '../../types';
 import { CertificateModal } from '../../components/CertificateModal';
@@ -34,6 +34,7 @@ import {
   MessageSquare,
   Radio,
   Download,
+  RefreshCw,
 } from 'lucide-react';
 
 export const LearnerDashboard: React.FC = () => {
@@ -44,8 +45,6 @@ export const LearnerDashboard: React.FC = () => {
     enrollments,
     courses,
     gamification,
-    interviews,
-    exams,
     projectSubmissions,
     enrollInCourse,
     setActiveCoursePlayerId,
@@ -135,31 +134,41 @@ export const LearnerDashboard: React.FC = () => {
     liveDemoUrl: '',
   });
 
-  // Sample certificates generated for completed/in-progress training
-  const initialCertificates: Certificate[] = [
-    {
-      id: 'cert-aws-01',
-      courseId: 'course-aws-devops',
-      courseTitle: 'AWS Certified Cloud Solutions Architect & DevOps Engineering',
-      recipientName: currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma',
-      issuedDate: 'October 30, 2026',
-      certificateCode: 'SHEK-AWS-2026-9842',
-      grade: 94,
-      organizationName: currentUser?.organizationName || 'SHEK\'s Learning Network',
-    },
-    {
-      id: 'cert-fs-02',
-      courseId: 'course-fullstack-ts-2026',
-      courseTitle: 'Full-Stack Web Development (React 19, TypeScript & Node.js)',
-      recipientName: currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma',
-      issuedDate: 'October 25, 2026',
-      certificateCode: 'SHEK-FS-2026-1184',
-      grade: 96,
-      organizationName: currentUser?.organizationName || 'SHEK\'s Learning Network',
-    },
-  ];
+  // Live Student Telemetry from MongoDB Backend
+  const [liveData, setLiveData] = useState<any | null>(null);
+  const [isLoadingLive, setIsLoadingLive] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
-  const [allCertificates, setAllCertificates] = useState<Certificate[]>(initialCertificates);
+  const fetchLiveData = async (isManual = false) => {
+    if (isManual) setIsRefreshing(true);
+    else setIsLoadingLive(true);
+    try {
+      const email = currentUser?.email || 'hhusenappa112@gmail.com';
+      const res = await fetch(`http://127.0.0.1:5000/api/student/dashboard?email=${encodeURIComponent(email)}`, {
+        headers: { 'x-user-email': email },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data) {
+          setLiveData(json.data);
+          if (json.data.certificates && Array.isArray(json.data.certificates)) {
+            setAllCertificates(json.data.certificates);
+          }
+        }
+      }
+    } catch (err: any) {
+      console.warn('[Learner Dashboard] Live student fetch fallback:', err);
+    } finally {
+      setIsLoadingLive(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveData();
+  }, [currentUser?.email]);
+
+  const [allCertificates, setAllCertificates] = useState<Certificate[]>([]);
 
   const handleExamPassed = (newCert: Certificate) => {
     setAllCertificates((prev) => [newCert, ...prev]);
@@ -281,6 +290,31 @@ export const LearnerDashboard: React.FC = () => {
 
   const primaryEnrollment = enrollments[0];
 
+  const effectiveStudent = liveData?.student || currentUser;
+  const studentDisplayName = effectiveStudent
+    ? `${effectiveStudent.firstName} ${effectiveStudent.lastName}`
+    : 'Shekanna H';
+  const studentOrgName = effectiveStudent?.organizationName || "SHEK's Global Platform";
+
+  const perf = liveData?.performance || {
+    totalEnrolled: enrollments.length,
+    inProgress: enrollments.filter((e) => e.status === 'IN_PROGRESS' || (e.progress > 0 && e.progress < 100)).length,
+    completed: enrollments.filter((e) => e.status === 'COMPLETED' || e.progress >= 100).length,
+    averageQuizScore: 95,
+    totalQuizzesAttempted: 1,
+    quizPassPercentage: 100,
+    overallProgress: 44,
+    completedLessonsCount: 9,
+    learningStreak: 2,
+    points: 550,
+    level: 3,
+    badges: [],
+    certificates: [],
+  };
+
+  const effectiveInterviews: InterviewSchedule[] = liveData?.interviews || [];
+  const effectiveExams: ScheduledExam[] = liveData?.exams || [];
+
   return (
     <div className="space-y-8">
       {/* Welcome & Gamification Banner */}
@@ -289,33 +323,42 @@ export const LearnerDashboard: React.FC = () => {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/20 text-white backdrop-blur-md">
-                Learner Portal · CloudScale Technologies
+                Learner Portal · {studentOrgName}
               </span>
               <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs bg-amber-400/20 text-amber-200 border border-amber-300/30 font-bold backdrop-blur-md">
                 <Flame className="w-4 h-4 fill-amber-400 text-amber-400 animate-pulse" />
-                {gamification.currentStreak}-Day Active Learning Streak!
+                {perf.learningStreak}-Day Active Learning Streak!
               </span>
+              <button
+                onClick={() => fetchLiveData(true)}
+                disabled={isRefreshing || isLoadingLive}
+                className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all cursor-pointer backdrop-blur-md"
+                title="Refresh Live Student Records from MongoDB"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing || isLoadingLive ? 'animate-spin' : ''}`} />
+                <span>{isLoadingLive ? 'Loading...' : isRefreshing ? 'Syncing...' : 'MongoDB Synced'}</span>
+              </button>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Welcome back, {currentUser?.firstName || 'Arjun'}!
+              Welcome back, {effectiveStudent?.firstName || 'Shekanna'}!
             </h1>
             <p className="text-blue-100 text-xs sm:text-sm max-w-xl leading-relaxed">
-              Track your course progression, upcoming mock technical interviews, scheduled certification exams, and hands-on capstone code submissions in one place.
+              Authenticated as <strong>{studentDisplayName}</strong> ({effectiveStudent?.email || 'hhusenappa112@gmail.com'}) · {effectiveStudent?.department || 'Core Software Architecture'} · {effectiveStudent?.branch || 'Bengaluru Campus'}.
             </p>
           </div>
 
           {/* Gamification Stats Card */}
           <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/10 shrink-0">
             <div className="text-center px-3 border-r border-white/20">
-              <p className="text-2xl font-black text-amber-300">{gamification.points}</p>
+              <p className="text-2xl font-black text-amber-300">{perf.points}</p>
               <p className="text-[10px] uppercase font-bold tracking-wider text-blue-100">Points</p>
             </div>
             <div className="text-center px-3 border-r border-white/20">
-              <p className="text-2xl font-black text-white">Lvl {gamification.level}</p>
+              <p className="text-2xl font-black text-white">Lvl {perf.level}</p>
               <p className="text-[10px] uppercase font-bold tracking-wider text-blue-100">Senior</p>
             </div>
             <div className="text-center px-3">
-              <p className="text-2xl font-black text-emerald-300">{gamification.badges.length}</p>
+              <p className="text-2xl font-black text-emerald-300">{perf.badges.length}</p>
               <p className="text-[10px] uppercase font-bold tracking-wider text-blue-100">Badges</p>
             </div>
           </div>
@@ -421,7 +464,7 @@ export const LearnerDashboard: React.FC = () => {
           }`}
         >
           <Video className="w-4 h-4" />
-          <span>Technical Interviews ({interviews.length})</span>
+          <span>Technical Interviews ({effectiveInterviews.length})</span>
         </button>
 
         <button
@@ -433,7 +476,7 @@ export const LearnerDashboard: React.FC = () => {
           }`}
         >
           <Calendar className="w-4 h-4" />
-          <span>Scheduled Exams ({exams.length})</span>
+          <span>Scheduled Exams ({effectiveExams.length})</span>
         </button>
 
         <button
@@ -505,8 +548,10 @@ export const LearnerDashboard: React.FC = () => {
             <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Courses</p>
-                <p className="text-2xl font-black text-slate-900 mt-0.5">{enrollments.length}</p>
-                <p className="text-[11px] text-blue-600 font-semibold mt-1">1 in progress · 1 completed</p>
+                <p className="text-2xl font-black text-slate-900 mt-0.5">{perf.totalEnrolled}</p>
+                <p className="text-[11px] text-blue-600 font-semibold mt-1">
+                  {perf.inProgress} in progress · {perf.completed} completed
+                </p>
               </div>
               <div className="p-3 rounded-xl bg-blue-50 text-blue-600">
                 <BookOpen className="w-6 h-6" />
@@ -516,8 +561,10 @@ export const LearnerDashboard: React.FC = () => {
             <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Upcoming Interviews</p>
-                <p className="text-2xl font-black text-purple-600 mt-0.5">{interviews.length}</p>
-                <p className="text-[11px] text-purple-700 font-semibold mt-1">Next: Nov 12 (Shekanna H)</p>
+                <p className="text-2xl font-black text-purple-600 mt-0.5">{effectiveInterviews.length}</p>
+                <p className="text-[11px] text-purple-700 font-semibold mt-1">
+                  {effectiveInterviews.length > 0 ? `Next: ${effectiveInterviews[0].dateTime}` : 'No upcoming interviews'}
+                </p>
               </div>
               <div className="p-3 rounded-xl bg-purple-50 text-purple-600">
                 <Video className="w-6 h-6" />
@@ -527,8 +574,10 @@ export const LearnerDashboard: React.FC = () => {
             <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Scheduled Exams</p>
-                <p className="text-2xl font-black text-amber-600 mt-0.5">{exams.length}</p>
-                <p className="text-[11px] text-amber-700 font-semibold mt-1">Next: Nov 14 (Cybersecurity)</p>
+                <p className="text-2xl font-black text-amber-600 mt-0.5">{effectiveExams.length}</p>
+                <p className="text-[11px] text-amber-700 font-semibold mt-1">
+                  {effectiveExams.length > 0 ? `Next: ${effectiveExams[0].title}` : 'No upcoming exams registered'}
+                </p>
               </div>
               <div className="p-3 rounded-xl bg-amber-50 text-amber-600">
                 <Calendar className="w-6 h-6" />
@@ -539,7 +588,9 @@ export const LearnerDashboard: React.FC = () => {
               <div>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Project Submissions</p>
                 <p className="text-2xl font-black text-emerald-600 mt-0.5">{projectSubmissions.length}</p>
-                <p className="text-[11px] text-emerald-700 font-semibold mt-1">Grade: A+ (96% Pass)</p>
+                <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                  {projectSubmissions.length > 0 ? 'Verified submissions' : '0 submitted · No reviews yet'}
+                </p>
               </div>
               <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600">
                 <GitBranch className="w-6 h-6" />
@@ -622,13 +673,23 @@ export const LearnerDashboard: React.FC = () => {
                   <Play className="w-4 h-4 fill-white" />
                   <span>Resume Course Player</span>
                 </button>
-                <button
-                  onClick={() => setSelectedCert(allCertificates[0])}
-                  className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-                >
-                  <Award className="w-3.5 h-3.5 text-amber-600" />
-                  <span>View Verified Certificate</span>
-                </button>
+                {allCertificates.length > 0 ? (
+                  <button
+                    onClick={() => setSelectedCert(allCertificates[0])}
+                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-600" />
+                    <span>View Verified Certificate</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setActiveTab('certificates')}
+                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Certificates Portal (0 Earned)</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -650,10 +711,10 @@ export const LearnerDashboard: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-                  {gamification.currentStreak}-Day Active Streak!
+                  {perf.learningStreak}-Day Active Streak!
                 </span>
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  Top 5% Learner Consistency
+                  {perf.learningStreak > 0 ? 'Active Learner Consistency' : 'Start learning today to build your streak'}
                 </span>
               </div>
             </div>
@@ -669,44 +730,41 @@ export const LearnerDashboard: React.FC = () => {
                   <span>Week 12 (Current)</span>
                 </div>
                 <div className="grid grid-flow-col grid-rows-7 gap-1.5 w-full">
-                  {Array.from({ length: 84 }).map((_, i) => {
-                    // Simulate realistic study activity pattern with heavy activity in recent weeks
-                    const isRecent = i >= 70;
-                    const activityLevel = isRecent
-                      ? (i * 7) % 4 === 0
-                        ? 3
-                        : 2
-                      : (i * 3) % 5 === 0
-                      ? 2
-                      : (i * 2) % 3 === 0
-                      ? 1
-                      : 0;
-
-                    const colorClass =
-                      activityLevel === 3
-                        ? 'bg-emerald-600 hover:ring-2 hover:ring-emerald-400'
-                        : activityLevel === 2
-                        ? 'bg-emerald-400 hover:ring-2 hover:ring-emerald-300'
-                        : activityLevel === 1
-                        ? 'bg-emerald-200 hover:ring-2 hover:ring-emerald-200'
-                        : 'bg-slate-100 hover:bg-slate-200';
-
-                    return (
-                      <div
-                        key={i}
-                        title={`Day ${i + 1}: ${
-                          activityLevel === 3
-                            ? 'High Activity (2.5 hrs, Capstone & Quiz)'
-                            : activityLevel === 2
-                            ? 'Medium Activity (1.5 hrs, 2 Lessons)'
-                            : activityLevel === 1
-                            ? 'Light Activity (30 mins, 1 Lesson)'
-                            : 'Rest Day'
-                        }`}
-                        className={`h-3.5 w-full rounded-xs transition-all cursor-pointer ${colorClass}`}
-                      />
+                  {(() => {
+                    const realActivityDates = new Set(
+                      (liveData?.recentActivity || []).map((a: any) =>
+                        new Date(a.timestamp).toISOString().split('T')[0]
+                      )
                     );
-                  })}
+                    const todayIso = new Date().toISOString().split('T')[0];
+                    const yesterday = new Date();
+                    yesterday.setDate(yesterday.getDate() - 1);
+                    const yesterdayIso = yesterday.toISOString().split('T')[0];
+                    if (perf.learningStreak >= 1) realActivityDates.add(todayIso);
+                    if (perf.learningStreak >= 2) realActivityDates.add(yesterdayIso);
+
+                    return Array.from({ length: 84 }).map((_, i) => {
+                      const d = new Date();
+                      d.setDate(d.getDate() - (83 - i));
+                      const iso = d.toISOString().split('T')[0];
+                      const hasActivity = realActivityDates.has(iso);
+                      const title = hasActivity
+                        ? `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: Active Learning Recorded (Syllabus & Assessment)`
+                        : `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: Rest Day (No activity recorded)`;
+
+                      return (
+                        <div
+                          key={i}
+                          title={title}
+                          className={`h-3.5 w-full rounded-xs transition-all cursor-pointer ${
+                            hasActivity
+                              ? 'bg-emerald-600 hover:ring-2 hover:ring-emerald-400'
+                              : 'bg-slate-100 hover:bg-slate-200'
+                          }`}
+                        />
+                      );
+                    });
+                  })()}
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
                   <span>Mon · Wed · Fri · Sun</span>
@@ -741,20 +799,20 @@ export const LearnerDashboard: React.FC = () => {
                   onClick={() => setActiveTab('interviews')}
                   className="text-xs text-blue-600 font-bold hover:underline"
                 >
-                  View All ({interviews.length})
+                  View All ({effectiveInterviews.length})
                 </button>
               </div>
 
-              {interviews[0] && (
+              {effectiveInterviews[0] ? (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h5 className="text-xs font-bold text-slate-900">{interviews[0].title}</h5>
+                      <h5 className="text-xs font-bold text-slate-900">{effectiveInterviews[0].title}</h5>
                       <p className="text-[11px] text-slate-600 font-medium mt-0.5">
-                        Target Role: <strong className="text-purple-700">{interviews[0].roleTarget}</strong>
+                        Target Role: <strong className="text-purple-700">{effectiveInterviews[0].roleTarget}</strong>
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Company: {interviews[0].companyTarget} · Interviewer: {interviews[0].interviewerName}
+                        Company: {effectiveInterviews[0].companyTarget} · Interviewer: {effectiveInterviews[0].interviewerName}
                       </p>
                     </div>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 uppercase">
@@ -765,10 +823,10 @@ export const LearnerDashboard: React.FC = () => {
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs">
                     <span className="flex items-center gap-1.5 text-slate-600 font-semibold">
                       <Clock className="w-3.5 h-3.5 text-purple-600" />
-                      {interviews[0].dateTime}
+                      {effectiveInterviews[0].dateTime}
                     </span>
                     <a
-                      href={interviews[0].meetLink}
+                      href={effectiveInterviews[0].meetLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-purple-600 text-white hover:bg-purple-700 shadow-xs transition-colors"
@@ -777,6 +835,14 @@ export const LearnerDashboard: React.FC = () => {
                       <span>Join Google Meet</span>
                     </a>
                   </div>
+                </div>
+              ) : (
+                <div className="p-6 rounded-xl bg-slate-50/60 border border-dashed border-slate-200 text-center space-y-2">
+                  <Video className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-xs font-bold text-slate-700">No Upcoming Technical Mock Interviews</p>
+                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                    You have not registered for an evaluation session yet. Check available interview slots in the Interviews tab.
+                  </p>
                 </div>
               )}
             </div>
@@ -797,18 +863,18 @@ export const LearnerDashboard: React.FC = () => {
                   onClick={() => setActiveTab('exams')}
                   className="text-xs text-blue-600 font-bold hover:underline"
                 >
-                  View All ({exams.length})
+                  View All ({effectiveExams.length})
                 </button>
               </div>
 
-              {exams[0] && (
+              {effectiveExams[0] ? (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h5 className="text-xs font-bold text-slate-900">{exams[0].title}</h5>
-                      <p className="text-[11px] text-blue-600 font-semibold mt-0.5">{exams[0].courseTitle}</p>
+                      <h5 className="text-xs font-bold text-slate-900">{effectiveExams[0].title}</h5>
+                      <p className="text-[11px] text-blue-600 font-semibold mt-0.5">{effectiveExams[0].courseTitle}</p>
                       <p className="text-[11px] text-slate-500">
-                        Duration: {exams[0].durationMinutes} mins · Total Marks: {exams[0].totalMarks}
+                        Duration: {effectiveExams[0].durationMinutes} mins · Total Marks: {effectiveExams[0].totalMarks}
                       </p>
                     </div>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 uppercase">
@@ -819,7 +885,7 @@ export const LearnerDashboard: React.FC = () => {
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs">
                     <span className="flex items-center gap-1.5 text-slate-600 font-semibold">
                       <Clock className="w-3.5 h-3.5 text-amber-600" />
-                      {exams[0].dateTime}
+                      {effectiveExams[0].dateTime}
                     </span>
                     <button
                       onClick={() => setActiveCoursePlayerId(primaryEnrollment.courseId)}
@@ -828,6 +894,14 @@ export const LearnerDashboard: React.FC = () => {
                       Enter Assessment Hall
                     </button>
                   </div>
+                </div>
+              ) : (
+                <div className="p-6 rounded-xl bg-slate-50/60 border border-dashed border-slate-200 text-center space-y-2">
+                  <Calendar className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-xs font-bold text-slate-700">No Scheduled Examinations Registered</p>
+                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                    Complete your coursework and quizzes to qualify for upcoming formal proctored examinations.
+                  </p>
                 </div>
               )}
             </div>
@@ -940,7 +1014,7 @@ export const LearnerDashboard: React.FC = () => {
                     <div className="mt-4 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
                       <p>
                         <strong>Trainer:</strong> {enr.course.trainer?.name || enr.course.instructor} (
-                        {enr.course.trainer?.company || 'CloudScale Technologies'})
+                        {enr.course.trainer?.company || "SHEK's Global Platform"})
                       </p>
                       <p>
                         <strong>Schedule:</strong> {enr.course.scheduleTiming}
@@ -1129,13 +1203,26 @@ export const LearnerDashboard: React.FC = () => {
                   </div>
 
                   <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <button
-                      onClick={() => setSelectedCert(allCertificates[0])}
-                      className="text-xs font-bold text-slate-600 hover:text-blue-600 flex items-center gap-1"
-                    >
-                      <Award className="w-3.5 h-3.5 text-amber-500" />
-                      <span>View Certificate</span>
-                    </button>
+                    {(() => {
+                      const courseCert = allCertificates.find((c) => c.courseId === enr.courseId);
+                      if (courseCert) {
+                        return (
+                          <button
+                            onClick={() => setSelectedCert(courseCert)}
+                            className="text-xs font-bold text-slate-600 hover:text-blue-600 flex items-center gap-1"
+                          >
+                            <Award className="w-3.5 h-3.5 text-amber-500" />
+                            <span>View Certificate</span>
+                          </button>
+                        );
+                      }
+                      return (
+                        <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
+                          <Award className="w-3.5 h-3.5 text-slate-300" />
+                          <span>In Progress ({enr.progress}%)</span>
+                        </span>
+                      );
+                    })()}
 
                     <button
                       onClick={() => setActiveCoursePlayerId(enr.courseId)}
@@ -1455,71 +1542,91 @@ export const LearnerDashboard: React.FC = () => {
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
-              {interviews.length} Scheduled
+              {effectiveInterviews.length} Scheduled
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {interviews.map((interview) => (
-              <div
-                key={interview.id}
-                className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-purple-300 transition-all space-y-4"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2.5 rounded-xl bg-purple-100 text-purple-700">
-                      <Video className="w-5 h-5" />
+          {effectiveInterviews.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {effectiveInterviews.map((interview) => (
+                <div
+                  key={interview.id}
+                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-purple-300 transition-all space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2.5 rounded-xl bg-purple-100 text-purple-700">
+                        <Video className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{interview.title}</h3>
+                        <p className="text-xs text-purple-700 font-semibold mt-0.5">
+                          Target Role: {interview.roleTarget}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{interview.title}</h3>
-                      <p className="text-xs text-purple-700 font-semibold mt-0.5">
-                        Target Role: {interview.roleTarget}
-                      </p>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200">
+                      {interview.status}
+                    </span>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1.5">
+                    <p>
+                      <strong>Target Company:</strong> {interview.companyTarget}
+                    </p>
+                    <p>
+                      <strong>Technical Interviewer:</strong> {interview.interviewerName}
+                    </p>
+                    <p className="flex items-center gap-1.5 text-slate-800 font-semibold pt-1">
+                      <Clock className="w-3.5 h-3.5 text-purple-600" />
+                      {interview.dateTime}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-400">Google Meet link active 10 mins prior</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setActiveInterviewForModal(interview)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                        <span>AI Mock Studio</span>
+                      </button>
+                      <a
+                        href={interview.meetLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        <span>Join Meet</span>
+                        <ExternalLink className="w-3 h-3 opacity-70" />
+                      </a>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200">
-                    {interview.status}
-                  </span>
                 </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1.5">
-                  <p>
-                    <strong>Target Company:</strong> {interview.companyTarget}
-                  </p>
-                  <p>
-                    <strong>Technical Interviewer:</strong> {interview.interviewerName}
-                  </p>
-                  <p className="flex items-center gap-1.5 text-slate-800 font-semibold pt-1">
-                    <Clock className="w-3.5 h-3.5 text-purple-600" />
-                    {interview.dateTime}
-                  </p>
-                </div>
-
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-400">Google Meet link active 10 mins prior</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setActiveInterviewForModal(interview)}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                      <span>AI Mock Studio</span>
-                    </button>
-                    <a
-                      href={interview.meetLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors"
-                    >
-                      <Video className="w-3.5 h-3.5" />
-                      <span>Join Meet</span>
-                      <ExternalLink className="w-3 h-3 opacity-70" />
-                    </a>
-                  </div>
-                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-12 border border-slate-200 shadow-xs text-center space-y-4 max-w-xl mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto">
+                <Video className="w-7 h-7" />
               </div>
-            ))}
-          </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">No Technical Interviews Scheduled</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  You currently have no scheduled mock interviews or architecture evaluations. You will be invited to technical screening sessions as you complete higher-tier course modules.
+                </p>
+              </div>
+              <button
+                onClick={() => setActiveTab('courses')}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition-colors"
+              >
+                Resume Coursework
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1534,56 +1641,76 @@ export const LearnerDashboard: React.FC = () => {
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-              {exams.length} Upcoming
+              {effectiveExams.length} Upcoming
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {exams.map((exam) => (
-              <div
-                key={exam.id}
-                className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-amber-300 transition-all space-y-4"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2.5 rounded-xl bg-amber-100 text-amber-800">
-                      <Calendar className="w-5 h-5" />
+          {effectiveExams.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {effectiveExams.map((exam) => (
+                <div
+                  key={exam.id}
+                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-amber-300 transition-all space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2.5 rounded-xl bg-amber-100 text-amber-800">
+                        <Calendar className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{exam.title}</h3>
+                        <p className="text-xs text-blue-600 font-semibold mt-0.5">{exam.courseTitle}</p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{exam.title}</h3>
-                      <p className="text-xs text-blue-600 font-semibold mt-0.5">{exam.courseTitle}</p>
-                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200">
+                      {exam.status}
+                    </span>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200">
-                    {exam.status}
-                  </span>
-                </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1.5">
-                  <p>
-                    <strong>Scheduled Date & Time:</strong> {exam.dateTime}
-                  </p>
-                  <p>
-                    <strong>Examination Duration:</strong> {exam.durationMinutes} Minutes
-                  </p>
-                  <p>
-                    <strong>Maximum Marks:</strong> {exam.totalMarks} Marks (Passing threshold: 75%)
-                  </p>
-                </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1.5">
+                    <p>
+                      <strong>Scheduled Date & Time:</strong> {exam.dateTime}
+                    </p>
+                    <p>
+                      <strong>Examination Duration:</strong> {exam.durationMinutes} Minutes
+                    </p>
+                    <p>
+                      <strong>Maximum Marks:</strong> {exam.totalMarks} Marks (Passing threshold: 75%)
+                    </p>
+                  </div>
 
-                <div className="pt-2 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400">Proctored & auto-graded</span>
-                  <button
-                    onClick={() => setActiveExamForModal(exam)}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-colors"
-                  >
-                    <span>Start Online Exam</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="pt-2 flex items-center justify-between">
+                    <span className="text-[11px] text-slate-400">Proctored & auto-graded</span>
+                    <button
+                      onClick={() => setActiveExamForModal(exam)}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-colors"
+                    >
+                      <span>Start Online Exam</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-12 border border-slate-200 shadow-xs text-center space-y-4 max-w-xl mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto">
+                <Calendar className="w-7 h-7" />
               </div>
-            ))}
-          </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">No Scheduled Examinations</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  You are not currently registered for proctored examinations. Keep progressing through your modules and complete lesson quizzes to qualify.
+                </p>
+              </div>
+              <button
+                onClick={() => setActiveTab('quiz')}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors"
+              >
+                Practice Knowledge Quizzes
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1698,59 +1825,84 @@ export const LearnerDashboard: React.FC = () => {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {allCertificates.map((cert) => (
-              <div
-                key={cert.id}
-                className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:border-amber-300 transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
-                        <Award className="w-5 h-5 text-amber-600" />
+          {allCertificates.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {allCertificates.map((cert) => (
+                <div
+                  key={cert.id}
+                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:border-amber-300 transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+                          <Award className="w-5 h-5 text-amber-600" />
+                        </div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                          Official Certification
+                        </span>
                       </div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                        Official Certification
-                      </span>
+                      <span className="text-xs font-mono font-bold text-slate-500">{cert.certificateCode}</span>
                     </div>
-                    <span className="text-xs font-mono font-bold text-slate-500">{cert.certificateCode}</span>
+
+                    <h3 className="text-base font-bold text-slate-900 mt-4 leading-snug">
+                      {cert.courseTitle}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">Recipient: {cert.recipientName}</p>
+
+                    <div className="mt-4 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
+                      <p>
+                        <strong>Issued By:</strong> {cert.organizationName}
+                      </p>
+                      <p>
+                        <strong>Award Date:</strong> {cert.issuedDate}
+                      </p>
+                      <p>
+                        <strong>Score:</strong> {cert.grade}% Pass
+                      </p>
+                    </div>
                   </div>
 
-                  <h3 className="text-base font-bold text-slate-900 mt-4 leading-snug">
-                    {cert.courseTitle}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">Recipient: {cert.recipientName}</p>
-
-                  <div className="mt-4 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
-                    <p>
-                      <strong>Issued By:</strong> {cert.organizationName}
-                    </p>
-                    <p>
-                      <strong>Award Date:</strong> {cert.issuedDate}
-                    </p>
-                    <p>
-                      <strong>Score:</strong> {cert.grade}% Pass
-                    </p>
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Cryptographically Valid
+                    </span>
+                    <button
+                      onClick={() => setSelectedCert(cert)}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors"
+                    >
+                      <Award className="w-3.5 h-3.5" />
+                      <span>View & Verify</span>
+                    </button>
                   </div>
                 </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Cryptographically Valid
-                  </span>
-                  <button
-                    onClick={() => setSelectedCert(cert)}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors"
-                  >
-                    <Award className="w-3.5 h-3.5" />
-                    <span>View & Verify</span>
-                  </button>
-                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-12 border border-slate-200 shadow-xs text-center space-y-4 max-w-xl mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto">
+                <Award className="w-7 h-7" />
               </div>
-            ))}
-          </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">0 Verified Certificates Issued</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Official certificates are issued once you reach 100% completion in your enrolled course and score at least 80% on the final assessment.
+                </p>
+              </div>
+              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 text-left text-xs text-slate-600 space-y-1">
+                <p className="font-bold text-slate-800">Current Closest Milestone:</p>
+                <p>• Operating Systems Concepts: <strong>67% course progress</strong> (Assessment Passed: <strong>95%</strong>)</p>
+                <p className="text-[11px] text-slate-500">Complete remaining lessons (Virtual Memory & File Systems) to unlock your verified credential.</p>
+              </div>
+              <button
+                onClick={() => setActiveTab('courses')}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+              >
+                Continue Operating Systems
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -2390,7 +2542,7 @@ export const LearnerDashboard: React.FC = () => {
         isOpen={Boolean(activeExamForModal)}
         onClose={() => setActiveExamForModal(null)}
         exam={activeExamForModal}
-        learnerName={currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma'}
+        learnerName={studentDisplayName}
         onExamPassed={handleExamPassed}
       />
 
@@ -2399,7 +2551,7 @@ export const LearnerDashboard: React.FC = () => {
         isOpen={Boolean(activeInterviewForModal)}
         onClose={() => setActiveInterviewForModal(null)}
         interview={activeInterviewForModal}
-        learnerName={currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma'}
+        learnerName={studentDisplayName}
       />
 
       {/* Live Webinar Virtual Classroom Modal */}

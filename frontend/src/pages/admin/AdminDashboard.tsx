@@ -173,17 +173,17 @@ export const AdminDashboard: React.FC = () => {
     },
     {
       id: 'u-4',
-      name: 'Arjun Verma',
-      email: 'arjun@cloudscale.com',
+      name: 'Shekanna H',
+      email: 'hhusenappa112@gmail.com',
       role: 'LEARNER',
-      phone: '9845033445',
-      department: 'Engineering Trainee',
-      branch: 'Hyderabad Center',
-      organization: 'CloudScale Technologies',
+      phone: '7022615394',
+      department: 'Core Software Architecture',
+      branch: 'Bengaluru Campus',
+      organization: "SHEK's Global Platform",
       status: 'ACTIVE',
-      completedCourses: 2,
-      lastActive: '2 hours ago',
-      source: 'SEED',
+      completedCourses: 4,
+      lastActive: 'Just now',
+      source: 'MONGODB',
     },
     {
       id: 'u-5',
@@ -1953,21 +1953,21 @@ export const AdminDashboard: React.FC = () => {
                   <tr className="hover:bg-slate-50/60 transition-colors">
                     <td className="p-4">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs shrink-0">
-                          A
+                        <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs shrink-0">
+                          S
                         </div>
                         <div>
-                          <span className="font-bold text-slate-900">Arjun Verma</span>
-                          <span className="text-[10px] text-slate-400 block font-mono">arjun@cloudscale.com</span>
+                          <span className="font-bold text-slate-900">Shekanna H</span>
+                          <span className="text-[10px] text-slate-400 block font-mono">hhusenappa112@gmail.com</span>
                         </div>
                       </div>
                     </td>
-                    <td className="p-4 font-mono text-slate-600">9845033445</td>
+                    <td className="p-4 font-mono text-slate-600">7022615394</td>
                     <td className="p-4">
-                      <div className="text-slate-800 font-medium">Engineering Trainee</div>
-                      <div className="text-[10px] text-slate-400">Hyderabad Center</div>
+                      <div className="text-slate-800 font-medium">Core Software Architecture</div>
+                      <div className="text-[10px] text-slate-400">Bengaluru Campus</div>
                     </td>
-                    <td className="p-4 font-medium text-slate-700">2 Tracks (AWS, Full-Stack)</td>
+                    <td className="p-4 font-medium text-slate-700">4 Tracks (OS, DSA, MERN, GenAI)</td>
                     <td className="p-4">
                       <div className="flex items-center gap-2">
                         <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">

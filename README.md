@@ -18,7 +18,7 @@
 1. **Super Admin (Shekanna H):** Multi-tenant organization provisioning (`Acme`, `CloudScale`, `Zenith`, `Apex`, `NovaTech`), database schema isolation, system health metrics, user access directory, and immutable security audit trails.
 2. **Organization Admin:** Corporate training governance, departmental reporting, CSV bulk exports, and compliance tracking.
 3. **Trainer / Instructor (Ananya Iyer):** Visual course builder, multimedia content manager, automated AI course synthesizer, capstone grading studio, and learner progress monitors.
-4. **Learner (Arjun Verma):** Course catalog, distraction-free course player, interactive quizzes with auto-grading, 7-day learning streaks, technical mock interview scheduler (with Google Meet integration), scheduled examinations hall, and industrial capstone code defense submissions.
+4. **Learner (Shekanna H):** Course catalog, distraction-free course player, interactive quizzes with auto-grading, continuous learning streaks, technical mock interview scheduler (with Google Meet integration), scheduled examinations hall, and industrial capstone code defense submissions.
 
 ### 2. Modern 2026 AI Features
 * **AI Course & Quiz Creator:** Synthesizes complete multi-module enterprise curricula with lessons, learning objectives, and multiple-choice quizzes using Google Gemini AI.
@@ -79,7 +79,7 @@ All demo personas share the password: `Password@123`
 | **Super Admin** | Shekanna H | `shekanna@shekslms.com` | Global Platform Control |
 | **Org Admin** | CloudScale Admin | `admin@cloudscale.com` | CloudScale Technologies |
 | **Trainer** | Ananya Iyer | `ananya@cloudscale.com` | CloudScale Technologies |
-| **Learner** | Arjun Verma | `arjun@cloudscale.com` | CloudScale Technologies |
+| **Learner** | Shekanna H | `hhusenappa112@gmail.com` | SHEK's Global Platform |
 
 ---
 

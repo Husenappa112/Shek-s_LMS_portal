@@ -146,9 +146,9 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ courseId, onBack }) 
 
     addDiscussion({
       courseId: course.id,
-      authorName: currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma',
+      authorName: currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Shekanna H',
       authorRole: currentUser?.role || 'LEARNER',
-      authorAvatar: currentUser?.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
+      authorAvatar: currentUser?.avatarUrl || '/assets/developer-shekanna.jpg',
       title: newDiscTitle,
       content: newDiscContent,
     });
@@ -158,13 +158,14 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ courseId, onBack }) 
     setShowNewDiscForm(false);
   };
 
+  const recipientName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Shekanna H';
   const certificateData: Certificate = {
     id: `cert-${course.id}`,
     courseTitle: course.title,
-    recipientName: currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Arjun Verma',
-    organizationName: 'CloudScale Technologies',
-    certificateCode: `SHEK-${course.id.slice(0, 4).toUpperCase()}-ARJUN-2026`,
-    issuedDate: 'October 31, 2026',
+    recipientName,
+    organizationName: currentUser?.organizationName || "SHEK's Global Platform",
+    certificateCode: `SHEK-${course.id.slice(0, 4).toUpperCase()}-SHEK-2026`,
+    issuedDate: 'November 2, 2026',
     grade: quizScore !== null ? quizScore : 95,
   };
 
