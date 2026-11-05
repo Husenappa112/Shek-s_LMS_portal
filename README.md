@@ -188,3 +188,67 @@ Demo Video: To be added.
 ## License
 
 No open-source license has been specified yet. All rights reserved by the project owner.
+
+## Application Screenshots
+
+### ai_chatbot(1)
+
+![ai_chatbot(1)](<screenshots/ai_chatbot(1).png>)
+
+### ai_chatbot(2)
+
+![ai_chatbot(2)](<screenshots/ai_chatbot(2).png>)
+
+### Alaram_page(unique_feature)
+
+![Alaram_page(unique_feature)](<screenshots/Alaram_page(unique_feature).png>)
+
+### Certification_page
+
+![Certification_page](<screenshots/Certification_page.png>)
+
+### exam_page
+
+![exam_page](<screenshots/exam_page.png>)
+
+### Interview_page
+
+![Interview_page](<screenshots/Interview_page.png>)
+
+### Learner_Dashboard
+
+![Learner_Dashboard](<screenshots/Learner_Dashboard.png>)
+
+### Learner_Overall_Dashboard
+
+![Learner_Overall_Dashboard](<screenshots/Learner_Overall_Dashboard.png>)
+
+### login_page
+
+![login_page](<screenshots/login_page.png>)
+
+### organisation_page
+
+![organisation_page](<screenshots/organisation_page.png>)
+
+### otp_verification_page
+
+![otp_verification_page](<screenshots/otp_verification_page.png>)
+
+### quiz_page
+
+![quiz_page](<screenshots/quiz_page.png>)
+
+### register_page
+
+![register_page](<screenshots/register_page.png>)
+
+### super_admin_page
+
+![super_admin_page](<screenshots/super_admin_page.png>)
+
+### why_sheks-lms
+
+![why_sheks-lms](<screenshots/why_sheks-lms.png>)
+
+
