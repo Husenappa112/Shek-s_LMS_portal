@@ -179,8 +179,11 @@ export interface ScheduledExam {
   dateTime: string;
   durationMinutes: number;
   totalMarks: number;
-  status: 'UPCOMING' | 'COMPLETED';
+  status: 'UPCOMING' | 'COMPLETED' | 'ACTIVE';
   score?: number;
+  description?: string;
+  passingMarks?: number;
+  scheduledDate?: string;
 }
 
 export interface ProjectSubmission {

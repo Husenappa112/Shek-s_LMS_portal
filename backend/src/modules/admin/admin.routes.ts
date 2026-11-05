@@ -41,28 +41,14 @@ const requireAdmin = (req: AuthenticatedRequest, res: Response, next: () => void
   next();
 };
 
-// Optional auth for easy frontend integration while enforcing security if header is supplied
+// Strict Admin Auth Guard: Requires valid JWT token and administrator privileges
 const adminAuthGuard = (req: Request, res: Response, next: () => void) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    authenticateJWT(req as AuthenticatedRequest, res, () => {
-      requireAdmin(req as AuthenticatedRequest, res, next);
-    });
-  } else {
-    // Check custom header or proceed for developer environment while tracking audit
-    const adminKey = req.headers['x-admin-key'] || req.headers['x-user-role'];
-    if (adminKey === 'SUPER_ADMIN' || adminKey === 'ORG_ADMIN' || !process.env.NODE_ENV || process.env.NODE_ENV === 'development') {
-      next();
-    } else {
-      res.status(401).json({
-        success: false,
-        error: { code: 'UNAUTHORIZED', message: 'Administrator authorization token required.' },
-      });
-    }
-  }
+  authenticateJWT(req as AuthenticatedRequest, res, () => {
+    requireAdmin(req as AuthenticatedRequest, res, next);
+  });
 };
 
-// Apply admin guard to all administrative routes
+// Apply strict admin guard to all administrative routes
 router.use(adminAuthGuard);
 
 // ==========================================

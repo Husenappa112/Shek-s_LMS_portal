@@ -39,7 +39,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDemoInfo }) => {
                   SHEK's<span className="text-amber-400">LMS</span>
                 </span>
                 <p className="text-[11px] text-amber-400 font-semibold tracking-wide">
-                  www.shek'slms.com
+                  www.shekslms.com
                 </p>
               </div>
             </div>
@@ -64,7 +64,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDemoInfo }) => {
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                    Lead Architect (Male)
+                    Lead Architect
                   </span>
                   <span className="text-xs font-bold text-white">Shekanna H</span>
                 </div>
@@ -77,8 +77,8 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDemoInfo }) => {
                   </div>
                   <div className="flex items-center gap-2">
                     <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <a href="mailto:shekanna@shekslms.com" className="hover:text-white transition-colors truncate">
-                      shekanna@shekslms.com
+                    <a href="mailto:shekannah2003@gmail.com" className="hover:text-white transition-colors truncate">
+                      shekannah2003@gmail.com
                     </a>
                   </div>
                   <div className="flex items-center gap-2">

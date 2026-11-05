@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { API_BASE_URL } from '../../services/api';
 import type { Certificate, ScheduledExam, InterviewSchedule } from '../../types';
 import { CertificateModal } from '../../components/CertificateModal';
 import { ExamPortalModal } from '../../components/ExamPortalModal';
 import { MockInterviewModal } from '../../components/MockInterviewModal';
+import { StreakBadgesModal } from '../../components/StreakBadgesModal';
+import { STREAK_BADGES, getBadgeForStreak } from '../../data/streakBadgesData';
 import { QUIZ_BANK } from '../../data/quizBank';
 import {
   BookOpen,
@@ -35,6 +38,8 @@ import {
   Radio,
   Download,
   RefreshCw,
+  Bell,
+  Volume2,
 } from 'lucide-react';
 
 export const LearnerDashboard: React.FC = () => {
@@ -44,12 +49,14 @@ export const LearnerDashboard: React.FC = () => {
     currentUser,
     enrollments,
     courses,
-    gamification,
     projectSubmissions,
     enrollInCourse,
     setActiveCoursePlayerId,
     submitProject,
     updateLessonProgress,
+    setReminderModalOpen,
+    reminderSettings,
+    playAlarmChime,
   } = useApp();
 
   const activeTab = portalSubTab;
@@ -74,6 +81,21 @@ export const LearnerDashboard: React.FC = () => {
   const [activeExamForModal, setActiveExamForModal] = useState<ScheduledExam | null>(null);
   const [activeInterviewForModal, setActiveInterviewForModal] = useState<InterviewSchedule | null>(null);
 
+  // Streak Badges & Daily Puzzles Modal State
+  const [streakModalOpen, setStreakModalOpen] = useState<boolean>(false);
+  const [streakDays, setStreakDays] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('sheks_lms_streak_days');
+      if (saved) {
+        const parsed = parseInt(saved, 10);
+        if (!isNaN(parsed) && parsed >= 0) return parsed;
+      }
+    }
+    return 2; // Default 2 days ("Consistor" milestone badge)
+  });
+
+  const currentStreakBadge = getBadgeForStreak(streakDays);
+
   // Live Webinar Classroom State
   const [activeWebinarModal, setActiveWebinarModal] = useState<any | null>(null);
   const [webinarChatMessages, setWebinarChatMessages] = useState<
@@ -86,7 +108,7 @@ export const LearnerDashboard: React.FC = () => {
       isInstructor: true,
     },
     {
-      sender: 'Shekanna H',
+      sender: 'Husenappa H',
       text: 'Good evening sir! Excited for this hands-on kernel and page replacement session.',
       time: '7:29 PM',
     },
@@ -102,7 +124,7 @@ export const LearnerDashboard: React.FC = () => {
   const handleSendWebinarChat = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChatInput.trim()) return;
-    const userName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Shekanna H';
+    const userName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Husenappa H';
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setWebinarChatMessages((prev) => [
       ...prev,
@@ -143,9 +165,14 @@ export const LearnerDashboard: React.FC = () => {
     if (isManual) setIsRefreshing(true);
     else setIsLoadingLive(true);
     try {
-      const email = currentUser?.email || 'hhusenappa112@gmail.com';
-      const res = await fetch(`http://127.0.0.1:5000/api/student/dashboard?email=${encodeURIComponent(email)}`, {
-        headers: { 'x-user-email': email },
+      const email = currentUser?.email || 'shekannah2003@gmail.com';
+      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('sheks_lms_token') : null;
+      const res = await fetch(`${API_BASE_URL}/api/student/dashboard?email=${encodeURIComponent(email)}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'x-user-email': email,
+        },
       });
       if (res.ok) {
         const json = await res.json();
@@ -288,26 +315,30 @@ export const LearnerDashboard: React.FC = () => {
 
   const categories = ['ALL', ...Array.from(new Set(courses.map((c) => c.category)))];
 
+  const enrolledCourseIds = new Set(enrollments.map((e) => e.courseId));
+  const availableCourses = courses.filter((c) => !enrolledCourseIds.has(c.id));
+  const recommendedCourses = courses.filter((c) => !enrolledCourseIds.has(c.id)).slice(0, 3);
+
   const primaryEnrollment = enrollments[0];
 
   const effectiveStudent = liveData?.student || currentUser;
   const studentDisplayName = effectiveStudent
     ? `${effectiveStudent.firstName} ${effectiveStudent.lastName}`
-    : 'Shekanna H';
+    : 'Husenappa H';
   const studentOrgName = effectiveStudent?.organizationName || "SHEK's Global Platform";
 
   const perf = liveData?.performance || {
     totalEnrolled: enrollments.length,
     inProgress: enrollments.filter((e) => e.status === 'IN_PROGRESS' || (e.progress > 0 && e.progress < 100)).length,
     completed: enrollments.filter((e) => e.status === 'COMPLETED' || e.progress >= 100).length,
-    averageQuizScore: 95,
-    totalQuizzesAttempted: 1,
-    quizPassPercentage: 100,
-    overallProgress: 44,
-    completedLessonsCount: 9,
-    learningStreak: 2,
-    points: 550,
-    level: 3,
+    averageQuizScore: 0,
+    totalQuizzesAttempted: 0,
+    quizPassPercentage: 0,
+    overallProgress: 0,
+    completedLessonsCount: 0,
+    learningStreak: 0,
+    points: 0,
+    level: 1,
     badges: [],
     certificates: [],
   };
@@ -325,10 +356,16 @@ export const LearnerDashboard: React.FC = () => {
               <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/20 text-white backdrop-blur-md">
                 Learner Portal · {studentOrgName}
               </span>
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs bg-amber-400/20 text-amber-200 border border-amber-300/30 font-bold backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => setStreakModalOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs bg-amber-400/25 hover:bg-amber-400/40 text-amber-200 border border-amber-300/40 font-bold backdrop-blur-md transition-all cursor-pointer shadow-xs hover:scale-105 active:scale-95"
+                title="View LinkedIn-style Daily Puzzles & Streak Badges"
+              >
                 <Flame className="w-4 h-4 fill-amber-400 text-amber-400 animate-pulse" />
-                {perf.learningStreak}-Day Active Learning Streak!
-              </span>
+                <span>{streakDays}-Day Active Streak ({currentStreakBadge?.title || 'Consistor'})</span>
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              </button>
               <button
                 onClick={() => fetchLiveData(true)}
                 disabled={isRefreshing || isLoadingLive}
@@ -343,7 +380,7 @@ export const LearnerDashboard: React.FC = () => {
               Welcome back, {effectiveStudent?.firstName || 'Shekanna'}!
             </h1>
             <p className="text-blue-100 text-xs sm:text-sm max-w-xl leading-relaxed">
-              Authenticated as <strong>{studentDisplayName}</strong> ({effectiveStudent?.email || 'hhusenappa112@gmail.com'}) · {effectiveStudent?.department || 'Core Software Architecture'} · {effectiveStudent?.branch || 'Bengaluru Campus'}.
+              Authenticated as <strong>{studentDisplayName}</strong> ({effectiveStudent?.email || 'shekannah2003@gmail.com'}) · {effectiveStudent?.department || 'Core Software Architecture'} · {effectiveStudent?.branch || 'Bengaluru Campus'}.
             </p>
           </div>
 
@@ -357,9 +394,22 @@ export const LearnerDashboard: React.FC = () => {
               <p className="text-2xl font-black text-white">Lvl {perf.level}</p>
               <p className="text-[10px] uppercase font-bold tracking-wider text-blue-100">Senior</p>
             </div>
-            <div className="text-center px-3">
+            <div className="text-center px-3 border-r border-white/20">
               <p className="text-2xl font-black text-emerald-300">{perf.badges.length}</p>
               <p className="text-[10px] uppercase font-bold tracking-wider text-blue-100">Badges</p>
+            </div>
+            <div
+              onClick={() => setStreakModalOpen(true)}
+              className="text-center px-3 cursor-pointer hover:bg-white/10 rounded-xl transition-all"
+              title="Click to view all 13 Streak Badges up to 500 days and solve Daily Tech Puzzles"
+            >
+              <div className="flex items-center justify-center gap-1">
+                <Flame className="w-4 h-4 fill-amber-400 text-amber-400 animate-bounce" />
+                <p className="text-2xl font-black text-amber-300">{streakDays}d</p>
+              </div>
+              <p className="text-[10px] uppercase font-bold tracking-wider text-amber-200 truncate max-w-[80px]">
+                {currentStreakBadge?.title || 'Consistor'}
+              </p>
             </div>
           </div>
         </div>
@@ -378,6 +428,15 @@ export const LearnerDashboard: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              onClick={() => setStreakModalOpen(true)}
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-400/20 transition-all cursor-pointer"
+              title="LinkedIn-style Daily Tech Puzzles & Streak Badges"
+            >
+              <Flame className="w-4 h-4 text-slate-950 fill-slate-950" />
+              <span>Daily Puzzle</span>
+              <span className="px-1.5 py-0.5 bg-black/15 rounded text-[10px] font-black">{streakDays}d</span>
+            </button>
             <button
               onClick={() => setActiveTab('quiz')}
               className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-400/20 transition-all"
@@ -412,6 +471,59 @@ export const LearnerDashboard: React.FC = () => {
             >
               <Award className="w-4 h-4 text-amber-300" />
               <span>Certificates</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION: PROMINENT LEARNING REMINDERS BANNER */}
+      <div className="bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 rounded-3xl p-6 sm:p-8 text-slate-950 shadow-xl border border-amber-400">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-950 text-amber-300">
+                UNIQUE SHEK'sLMS FEATURE
+              </span>
+              <span className="text-[11px] font-bold text-slate-900 bg-amber-400/50 px-2.5 py-0.5 rounded-full border border-amber-300">
+                ⏰ Daily Study Alarm: {reminderSettings.enabled ? `Active at ${reminderSettings.time}` : 'Disabled'}
+              </span>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+              Don't Forget to Learn. SHEK'sLMS Reminds You.
+            </h3>
+            <p className="text-xs sm:text-sm font-medium leading-relaxed max-w-2xl text-slate-900">
+              Set your preferred learning time and receive reminders when you forget to attend your scheduled learning sessions. Never lose your learning streak or fall behind in your industrial capstone milestones.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs font-bold">
+              <div className="flex items-center gap-2 bg-amber-400/40 p-2 rounded-xl border border-amber-300">
+                <Clock className="w-4 h-4 text-slate-950 shrink-0" />
+                <span>Daily Custom Time Slots</span>
+              </div>
+              <div className="flex items-center gap-2 bg-amber-400/40 p-2 rounded-xl border border-amber-300">
+                <Bell className="w-4 h-4 text-slate-950 shrink-0" />
+                <span>Browser &amp; In-App Alerts</span>
+              </div>
+              <div className="flex items-center gap-2 bg-amber-400/40 p-2 rounded-xl border border-amber-300">
+                <CheckCircle2 className="w-4 h-4 text-slate-950 shrink-0" />
+                <span>Streak Safeguard &amp; Snooze</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="shrink-0 flex flex-col sm:flex-row lg:flex-col gap-2.5 justify-center">
+            <button
+              onClick={() => setReminderModalOpen(true)}
+              className="px-6 py-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 text-amber-300 font-black text-xs sm:text-sm shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer hover:scale-105"
+            >
+              <Bell className="w-4 h-4 text-amber-400" />
+              <span>Configure My Reminders</span>
+            </button>
+            <button
+              onClick={() => playAlarmChime()}
+              className="px-4 py-2 rounded-xl bg-amber-400/60 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer border border-amber-300"
+            >
+              <Volume2 className="w-3.5 h-3.5 text-slate-950" />
+              <span>Test Alarm Sound</span>
             </button>
           </div>
         </div>
@@ -598,8 +710,8 @@ export const LearnerDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Primary Action Card: Continue Main Course */}
-          {primaryEnrollment && (
+          {/* Primary Action Card: Continue Main Course or Honest Zero-State */}
+          {primaryEnrollment ? (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-3 flex-1">
                 <div className="flex items-center gap-2">
@@ -668,7 +780,7 @@ export const LearnerDashboard: React.FC = () => {
               <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
                 <button
                   onClick={() => setActiveCoursePlayerId(primaryEnrollment.courseId)}
-                  className="flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 transition-all"
+                  className="flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 transition-all cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-white" />
                   <span>Resume Course Player</span>
@@ -676,7 +788,7 @@ export const LearnerDashboard: React.FC = () => {
                 {allCertificates.length > 0 ? (
                   <button
                     onClick={() => setSelectedCert(allCertificates[0])}
-                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
                   >
                     <Award className="w-3.5 h-3.5 text-amber-600" />
                     <span>View Verified Certificate</span>
@@ -684,13 +796,32 @@ export const LearnerDashboard: React.FC = () => {
                 ) : (
                   <button
                     onClick={() => setActiveTab('certificates')}
-                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
                   >
                     <Award className="w-3.5 h-3.5 text-amber-600" />
                     <span>Certificates Portal (0 Earned)</span>
                   </button>
                 )}
               </div>
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm text-center space-y-4 animate-in fade-in">
+              <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 mx-auto flex items-center justify-center">
+                <BookOpen className="w-8 h-8" />
+              </div>
+              <div className="max-w-md mx-auto space-y-1">
+                <h3 className="text-xl font-bold text-slate-900">Welcome to SHEK'sLMS!</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  You are not enrolled in any training tracks yet. Explore our subsidized course catalog below and enroll in your first course to begin.
+                </p>
+              </div>
+              <button
+                onClick={() => setActiveTab('courses')}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+                <span>Browse Available Courses &amp; Enroll</span>
+              </button>
             </div>
           )}
 
@@ -709,12 +840,18 @@ export const LearnerDashboard: React.FC = () => {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5">
-                  <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-                  {perf.learningStreak}-Day Active Streak!
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setStreakModalOpen(true)}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center gap-1.5 shadow-sm transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                  title="Play LinkedIn-style Daily Tech Puzzle & View 13 Streak Badges"
+                >
+                  <Flame className="w-4 h-4 text-white fill-white" />
+                  <span>{streakDays}-Day Streak ({currentStreakBadge?.title}) · Play Daily Puzzle</span>
+                  <Award className="w-3.5 h-3.5 text-amber-200" />
+                </button>
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  {perf.learningStreak > 0 ? 'Active Learner Consistency' : 'Start learning today to build your streak'}
+                  {streakDays > 0 ? `${streakDays} Days Consistency Recorded` : 'Start learning today to build your streak'}
                 </span>
               </div>
             </div>
@@ -912,31 +1049,49 @@ export const LearnerDashboard: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-bold text-slate-900">Your Earned Achievement Badges</h4>
-                <p className="text-[11px] text-slate-500">Recognizing continuous learning consistency</p>
+                <p className="text-[11px] text-slate-500">Recognizing continuous learning consistency &amp; milestone achievements</p>
               </div>
-              <span className="text-xs font-bold text-amber-600 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setStreakModalOpen(true)}
+                className="text-xs font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 hover:border-amber-300 transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
+                title="View LinkedIn-style Streak Badges (up to 500 days)"
+              >
                 <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
-                {gamification.currentStreak} Days Consecutive
-              </span>
+                <span>{streakDays} Days · {currentStreakBadge?.title || 'Consistor'}</span>
+                <span className="text-[10px] text-blue-600 font-bold ml-1">View All 13 Badges &rarr;</span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-              {gamification.badges.map((badge) => (
-                <div
-                  key={badge.id}
-                  className="p-4 rounded-xl border border-slate-200/80 bg-gradient-to-b from-slate-50 to-white flex items-center gap-3.5 shadow-2xs"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold shrink-0">
-                    <Award className="w-5 h-5 text-amber-600" />
+            {perf.badges && perf.badges.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                {perf.badges.map((badge: any) => (
+                  <div
+                    key={badge.id}
+                    className="p-4 rounded-xl border border-slate-200/80 bg-gradient-to-b from-slate-50 to-white flex items-center gap-3.5 shadow-2xs"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold shrink-0">
+                      <Award className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div>
+                      <h5 className="text-xs font-bold text-slate-900">{badge.name}</h5>
+                      <p className="text-[11px] text-slate-500 line-clamp-1">{badge.description}</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        Awarded {new Date(badge.awardedAt).toLocaleDateString()}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-slate-900">{badge.name}</h5>
-                    <p className="text-[11px] text-slate-500 line-clamp-1">{badge.description}</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">Awarded {badge.awardedAt}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
+                <Award className="w-6 h-6 text-slate-300 mx-auto mb-1.5" />
+                <p className="font-semibold text-slate-700">No Achievement Badges Yet</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Complete lessons and pass technical assessments to earn verified badges.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -969,272 +1124,361 @@ export const LearnerDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {enrollments.map((enr) => {
-              const course = enr.course;
-              const totalMods = course.modules.length;
-              const completedLessonsSet = new Set(enr.completedLessons);
-              const totalLessons = course.modules.flatMap((m) => m.lessons).length;
-              const completedLessonsCount = enr.completedLessons.length;
-              const isExpanded = !!expandedCourseSyllabus[enr.id];
-
-              // Module completed calculation: All lessons inside module must be completed
-              const completedModsCount = course.modules.filter(
-                (mod) => mod.lessons.length > 0 && mod.lessons.every((l) => completedLessonsSet.has(l.id))
-              ).length;
-              const remainingModsCount = totalMods - completedModsCount;
-
-              return (
-                <div
-                  key={enr.id}
-                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+          {enrollments.length === 0 ? (
+            <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center max-w-2xl mx-auto space-y-4 shadow-sm">
+              <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto">
+                <BookOpen className="w-8 h-8" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-xl font-bold text-slate-900">No Enrolled Courses Yet</h3>
+                <p className="text-sm text-slate-500">
+                  You have not enrolled in any training tracks yet. All courses are subsidized strictly below ₹800. Choose a course below to start learning immediately.
+                </p>
+              </div>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('catalog')}
+                  className="px-5 py-2.5 rounded-xl font-bold text-xs bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition-all"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wide">
-                          {enr.course.category}
-                        </span>
-                        <h3 className="text-base font-bold text-slate-900 mt-0.5">{enr.course.title}</h3>
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          enr.status === 'COMPLETED'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-blue-50 text-blue-700 border border-blue-200'
-                        }`}
-                      >
-                        {enr.status === 'COMPLETED' ? 'Completed' : `${enr.progress}% Done`}
-                      </span>
-                    </div>
+                  Browse Course Catalog
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {enrollments.map((enr) => {
+                const course = enr.course;
+                const totalMods = course.modules.length;
+                const completedLessonsSet = new Set(enr.completedLessons);
+                const totalLessons = course.modules.flatMap((m) => m.lessons).length;
+                const completedLessonsCount = enr.completedLessons.length;
+                const isExpanded = !!expandedCourseSyllabus[enr.id];
 
-                    <p className="text-xs text-slate-500 mt-2 line-clamp-2">{enr.course.description}</p>
+                // Module completed calculation: All lessons inside module must be completed
+                const completedModsCount = course.modules.filter(
+                  (mod) => mod.lessons.length > 0 && mod.lessons.every((l) => completedLessonsSet.has(l.id))
+                ).length;
+                const remainingModsCount = totalMods - completedModsCount;
 
-                    {/* Batch & Instructor Details */}
-                    <div className="mt-4 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
-                      <p>
-                        <strong>Trainer:</strong> {enr.course.trainer?.name || enr.course.instructor} (
-                        {enr.course.trainer?.company || "SHEK's Global Platform"})
-                      </p>
-                      <p>
-                        <strong>Schedule:</strong> {enr.course.scheduleTiming}
-                      </p>
-                      <p>
-                        <strong>Batch Start:</strong> {enr.course.batchStartDate}
-                      </p>
-                    </div>
-
-                    {/* Module Syllabus Completion Status & Telemetry */}
-                    <div className="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="flex items-center gap-1.5 text-blue-700">
-                          <CheckCheck className="w-4 h-4 text-emerald-600" />
-                          <span>
-                            {completedModsCount} of {totalMods} Modules Completed
+                return (
+                  <div
+                    key={enr.id}
+                    className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wide">
+                            {enr.course.category}
                           </span>
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
-                          {remainingModsCount > 0
-                            ? `${remainingModsCount} Modules Remaining`
-                            : 'All Modules Completed (100%)'}
+                          <h3 className="text-base font-bold text-slate-900 mt-0.5">{enr.course.title}</h3>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            enr.status === 'COMPLETED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-blue-50 text-blue-700 border border-blue-200'
+                          }`}
+                        >
+                          {enr.status === 'COMPLETED' ? 'Completed' : `${enr.progress}% Done`}
                         </span>
                       </div>
 
-                      {/* Overall Course Progress Bar */}
-                      <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
-                        <div
-                          className="bg-gradient-to-r from-blue-600 to-emerald-500 h-full rounded-full transition-all duration-300"
-                          style={{ width: `${enr.progress}%` }}
-                        />
+                      <p className="text-xs text-slate-500 mt-2 line-clamp-2">{enr.course.description}</p>
+
+                      {/* Batch & Instructor Details */}
+                      <div className="mt-4 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
+                        <p>
+                          <strong>Trainer:</strong> {enr.course.trainer?.name || enr.course.instructor} (
+                          {enr.course.trainer?.company || "SHEK's Global Platform"})
+                        </p>
+                        <p>
+                          <strong>Schedule:</strong> {enr.course.scheduleTiming}
+                        </p>
+                        <p>
+                          <strong>Batch Start:</strong> {enr.course.batchStartDate}
+                        </p>
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>
-                          {completedLessonsCount} of {totalLessons} lessons completed
-                        </span>
-                        <span className="font-extrabold text-blue-600">{enr.progress}% Completed</span>
-                      </div>
-
-                      {/* Toggle Detailed Syllabus Accordion */}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedCourseSyllabus((prev) => ({ ...prev, [enr.id]: !prev[enr.id] }))
-                        }
-                        className="w-full mt-1 pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-slate-700 hover:text-blue-600 transition-colors"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-blue-600" />
-                          <span>
-                            {isExpanded
-                              ? 'Hide Detailed Syllabus & Ticks'
-                              : 'View Detailed Syllabus, Modules & Ticks'}
+                      {/* Module Syllabus Completion Status & Telemetry */}
+                      <div className="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="flex items-center gap-1.5 text-blue-700">
+                            <CheckCheck className="w-4 h-4 text-emerald-600" />
+                            <span>
+                              {completedModsCount} of {totalMods} Modules Completed
+                            </span>
                           </span>
-                        </span>
-                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      </button>
-                    </div>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                            {remainingModsCount > 0
+                              ? `${remainingModsCount} Modules Remaining`
+                              : 'All Modules Completed (100%)'}
+                          </span>
+                        </div>
 
-                    {/* Detailed Syllabus & Modules Accordion */}
-                    {isExpanded && (
-                      <div className="mt-3 space-y-3 pt-3 border-t border-slate-100 animate-in fade-in">
-                        {course.modules.map((mod, modIdx) => {
-                          const modCompletedCount = mod.lessons.filter((l) => completedLessonsSet.has(l.id)).length;
-                          const isModCompleted =
-                            mod.lessons.length > 0 && modCompletedCount === mod.lessons.length;
-                          const modPercent =
-                            mod.lessons.length > 0
-                              ? Math.round((modCompletedCount / mod.lessons.length) * 100)
-                              : 0;
+                        {/* Overall Course Progress Bar */}
+                        <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                          <div
+                            className="bg-gradient-to-r from-blue-600 to-emerald-500 h-full rounded-full transition-all duration-300"
+                            style={{ width: `${enr.progress}%` }}
+                          />
+                        </div>
 
-                          return (
-                            <div
-                              key={mod.id}
-                              className="p-3 rounded-xl border border-slate-200 bg-white space-y-2 shadow-2xs"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center">
-                                      {modIdx + 1}
-                                    </span>
-                                    <h4 className="text-xs font-bold text-slate-900">{mod.title}</h4>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>
+                            {completedLessonsCount} of {totalLessons} lessons completed
+                          </span>
+                          <span className="font-extrabold text-blue-600">{enr.progress}% Completed</span>
+                        </div>
+
+                        {/* Toggle Detailed Syllabus Accordion */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedCourseSyllabus((prev) => ({ ...prev, [enr.id]: !prev[enr.id] }))
+                          }
+                          className="w-full mt-1 pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-slate-700 hover:text-blue-600 transition-colors"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5 text-blue-600" />
+                            <span>
+                              {isExpanded
+                                ? 'Hide Detailed Syllabus & Ticks'
+                                : 'View Detailed Syllabus, Modules & Ticks'}
+                            </span>
+                          </span>
+                          {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        </button>
+                      </div>
+
+                      {/* Detailed Syllabus & Modules Accordion */}
+                      {isExpanded && (
+                        <div className="mt-3 space-y-3 pt-3 border-t border-slate-100 animate-in fade-in">
+                          {course.modules.map((mod, modIdx) => {
+                            const modCompletedCount = mod.lessons.filter((l) => completedLessonsSet.has(l.id)).length;
+                            const isModCompleted =
+                              mod.lessons.length > 0 && modCompletedCount === mod.lessons.length;
+                            const modPercent =
+                              mod.lessons.length > 0
+                                ? Math.round((modCompletedCount / mod.lessons.length) * 100)
+                                : 0;
+
+                            return (
+                              <div
+                                key={mod.id}
+                                className="p-3 rounded-xl border border-slate-200 bg-white space-y-2 shadow-2xs"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center">
+                                        {modIdx + 1}
+                                      </span>
+                                      <h4 className="text-xs font-bold text-slate-900">{mod.title}</h4>
+                                    </div>
+                                    <p className="text-[10px] text-slate-500 ml-7">
+                                      {modCompletedCount}/{mod.lessons.length} lessons done · {modPercent}%
+                                    </p>
                                   </div>
-                                  <p className="text-[10px] text-slate-500 ml-7">
-                                    {modCompletedCount}/{mod.lessons.length} lessons done · {modPercent}%
-                                  </p>
+
+                                  {isModCompleted ? (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shrink-0">
+                                      <Check className="w-3 h-3 text-emerald-700 stroke-[3]" />
+                                      <span>100% Done</span>
+                                    </span>
+                                  ) : modCompletedCount > 0 ? (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                      ⏳ {modPercent}%
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 shrink-0">
+                                      ○ Remaining
+                                    </span>
+                                  )}
                                 </div>
 
-                                {isModCompleted ? (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shrink-0">
-                                    <Check className="w-3 h-3 text-emerald-700 stroke-[3]" />
-                                    <span>100% Done</span>
-                                  </span>
-                                ) : modCompletedCount > 0 ? (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
-                                    ⏳ {modPercent}%
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 shrink-0">
-                                    ○ Remaining
-                                  </span>
-                                )}
-                              </div>
+                                {/* Module Mini Progress Bar */}
+                                <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all ${
+                                      isModCompleted ? 'bg-emerald-500' : 'bg-blue-500'
+                                    }`}
+                                    style={{ width: `${modPercent}%` }}
+                                  />
+                                </div>
 
-                              {/* Module Mini Progress Bar */}
-                              <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full transition-all ${
-                                    isModCompleted ? 'bg-emerald-500' : 'bg-blue-500'
-                                  }`}
-                                  style={{ width: `${modPercent}%` }}
-                                />
-                              </div>
+                                {/* Lessons with Ticks */}
+                                <div className="space-y-1.5 pt-1 pl-1">
+                                  {mod.lessons.map((les) => {
+                                    const isDone = completedLessonsSet.has(les.id);
+                                    return (
+                                      <div
+                                        key={les.id}
+                                        className={`p-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-all ${
+                                          isDone
+                                            ? 'bg-emerald-50/70 border border-emerald-200/60'
+                                            : 'bg-slate-50 border border-slate-200/50'
+                                        }`}
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          {isDone ? (
+                                            <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                            </span>
+                                          ) : (
+                                            <span className="w-5 h-5 rounded-full border-2 border-slate-300 text-slate-400 flex items-center justify-center text-[10px] shrink-0 font-bold">
+                                              ○
+                                            </span>
+                                          )}
+                                          <div className="min-w-0">
+                                            <p
+                                              className={`text-xs font-semibold truncate ${
+                                                isDone ? 'text-emerald-950 font-bold' : 'text-slate-800'
+                                              }`}
+                                            >
+                                              {les.title}
+                                            </p>
+                                            <p className="text-[10px] text-slate-400">
+                                              {les.type} · {les.durationMinutes} mins
+                                            </p>
+                                          </div>
+                                        </div>
 
-                              {/* Lessons with Ticks */}
-                              <div className="space-y-1.5 pt-1 pl-1">
-                                {mod.lessons.map((les) => {
-                                  const isDone = completedLessonsSet.has(les.id);
-                                  return (
-                                    <div
-                                      key={les.id}
-                                      className={`p-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-all ${
-                                        isDone
-                                          ? 'bg-emerald-50/70 border border-emerald-200/60'
-                                          : 'bg-slate-50 border border-slate-200/50'
-                                      }`}
-                                    >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        {isDone ? (
-                                          <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                                          </span>
-                                        ) : (
-                                          <span className="w-5 h-5 rounded-full border-2 border-slate-300 text-slate-400 flex items-center justify-center text-[10px] shrink-0 font-bold">
-                                            ○
-                                          </span>
-                                        )}
-                                        <div className="min-w-0">
-                                          <p
-                                            className={`text-xs font-semibold truncate ${
-                                              isDone ? 'text-emerald-950 font-bold' : 'text-slate-800'
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateLessonProgress(enr.courseId, les.id, !isDone)
+                                            }
+                                            className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                                              isDone
+                                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                                : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'
                                             }`}
+                                            title={isDone ? 'Click to uncheck' : 'Click to mark complete'}
                                           >
-                                            {les.title}
-                                          </p>
-                                          <p className="text-[10px] text-slate-400">
-                                            {les.type} · {les.durationMinutes} mins
-                                          </p>
+                                            {isDone ? '✓ Done (Undo)' : 'Mark Done'}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setActiveCoursePlayerId(enr.courseId)}
+                                            className="px-2 py-1 rounded-md text-[10px] font-bold bg-blue-600 text-white hover:bg-blue-700"
+                                          >
+                                            Study →
+                                          </button>
                                         </div>
                                       </div>
-
-                                      <div className="flex items-center gap-1.5 shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            updateLessonProgress(enr.courseId, les.id, !isDone)
-                                          }
-                                          className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
-                                            isDone
-                                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                              : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'
-                                          }`}
-                                          title={isDone ? 'Click to uncheck' : 'Click to mark complete'}
-                                        >
-                                          {isDone ? '✓ Done (Undo)' : 'Mark Done'}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setActiveCoursePlayerId(enr.courseId)}
-                                          className="px-2 py-1 rounded-md text-[10px] font-bold bg-blue-600 text-white hover:bg-blue-700"
-                                        >
-                                          Study →
-                                        </button>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
+                                    );
+                                  })}
+                                </div>
                               </div>
-                            </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                      {(() => {
+                        const courseCert = allCertificates.find((c) => c.courseId === enr.courseId);
+                        if (courseCert) {
+                          return (
+                            <button
+                              onClick={() => setSelectedCert(courseCert)}
+                              className="text-xs font-bold text-slate-600 hover:text-blue-600 flex items-center gap-1"
+                            >
+                              <Award className="w-3.5 h-3.5 text-amber-500" />
+                              <span>View Certificate</span>
+                            </button>
                           );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                    {(() => {
-                      const courseCert = allCertificates.find((c) => c.courseId === enr.courseId);
-                      if (courseCert) {
+                        }
                         return (
-                          <button
-                            onClick={() => setSelectedCert(courseCert)}
-                            className="text-xs font-bold text-slate-600 hover:text-blue-600 flex items-center gap-1"
-                          >
-                            <Award className="w-3.5 h-3.5 text-amber-500" />
-                            <span>View Certificate</span>
-                          </button>
+                          <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
+                            <Award className="w-3.5 h-3.5 text-slate-300" />
+                            <span>In Progress ({enr.progress}%)</span>
+                          </span>
                         );
-                      }
-                      return (
-                        <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
-                          <Award className="w-3.5 h-3.5 text-slate-300" />
-                          <span>In Progress ({enr.progress}%)</span>
-                        </span>
-                      );
-                    })()}
+                      })()}
 
-                    <button
-                      onClick={() => setActiveCoursePlayerId(enr.courseId)}
-                      className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>{enr.status === 'COMPLETED' ? 'Review Material' : 'Resume Player'}</span>
-                    </button>
+                      <button
+                        onClick={() => setActiveCoursePlayerId(enr.courseId)}
+                        className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-white" />
+                        <span>{enr.status === 'COMPLETED' ? 'Review Material' : 'Resume Player'}</span>
+                      </button>
+                    </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* SECTION B: AVAILABLE COURSES (< ₹800 SUBSIDIZED) */}
+          {availableCourses.length > 0 && (
+            <div className="mt-10 pt-8 border-t border-slate-200 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Available Courses (Subsidized &lt; ₹800)</h3>
+                  <p className="text-xs text-slate-500">Self-enroll in top industry programs subsidized for learners</p>
                 </div>
-              );
-            })}
+                <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
+                  {availableCourses.length} Available
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {availableCourses.slice(0, 6).map((c) => (
+                  <div
+                    key={c.id}
+                    className="bg-white rounded-2xl p-4 border border-slate-200 hover:border-blue-300 transition-all shadow-xs flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-blue-600 uppercase">{c.category}</span>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          {c.price || '₹599'}
+                        </span>
+                      </div>
+                      <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{c.title}</h4>
+                      <p className="text-[11px] text-slate-500 line-clamp-2">{c.description}</p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-[10px] text-slate-400 font-medium">
+                        {c.modules.flatMap((m) => m.lessons).length} Lessons
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => enrollInCourse(c.id)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-xs transition-colors"
+                      >
+                        Enroll Now
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION C: RECOMMENDED CAREER TRACKS */}
+          <div className="mt-8 p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-slate-800 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/20 px-2.5 py-0.5 rounded-full border border-amber-300/30">
+                  AI-Recommended Tracks
+                </span>
+                <h3 className="text-base font-bold mt-1 text-white">Recommended Next Steps Based on Your Profile</h3>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {recommendedCourses.map((rc, idx) => (
+                <div key={rc.id} className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                  <p className="text-xs font-bold text-amber-300">Track {idx + 1}: {rc.title}</p>
+                  <p className="text-[11px] text-slate-300 line-clamp-2">{rc.description}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -1502,11 +1746,15 @@ export const LearnerDashboard: React.FC = () => {
                         setQuizSubmitted(true);
 
                         // Sync quiz submission to MongoDB backend
-                        fetch('http://127.0.0.1:5000/api/v1/auth/save-quiz', {
+                        const token = typeof localStorage !== 'undefined' ? localStorage.getItem('sheks_lms_token') : null;
+                        fetch(`${API_BASE_URL}/api/v1/auth/save-quiz`, {
                           method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
+                          headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                          },
                           body: JSON.stringify({
-                            email: currentUser?.email || 'hhusenappa112@gmail.com',
+                            userEmail: currentUser?.email || 'shekannah2003@gmail.com',
                             courseId: selectedQuizCourseId,
                             subjectTitle: activeSubjectQuiz.subjectTitle,
                             score: calculatedScore,
@@ -2149,6 +2397,12 @@ export const LearnerDashboard: React.FC = () => {
                   </div>
 
                   <div className="p-5 pt-0">
+                    <div className="flex items-center justify-between mb-3 text-xs">
+                      <span className="font-semibold text-slate-500">Student Fee</span>
+                      <span className="font-black text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 text-[11px]">
+                        {c.price || '₹599'} (Subsidized &lt; ₹800)
+                      </span>
+                    </div>
                     {isEnrolled ? (
                       <button
                         onClick={() => setActiveCoursePlayerId(c.id)}
@@ -2161,7 +2415,7 @@ export const LearnerDashboard: React.FC = () => {
                         onClick={() => enrollInCourse(c.id)}
                         className="w-full py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition-colors"
                       >
-                        Enroll in Course
+                        Enroll in Course ({c.price || '₹599'})
                       </button>
                     )}
                   </div>
@@ -2202,7 +2456,7 @@ export const LearnerDashboard: React.FC = () => {
                   onClick={() =>
                     setActiveWebinarModal({
                       title: 'Operating Systems (OS): Kernel Internals, Virtual Memory Paging & Concurrency',
-                      instructor: 'Shekanna H (Male)',
+                      instructor: 'Shekanna H',
                       role: 'Chief LMS Architect & Founder',
                       phone: '7022615394',
                       attendees: 248,
@@ -2259,13 +2513,13 @@ export const LearnerDashboard: React.FC = () => {
                   />
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-slate-900 text-xs">Shekanna H (Male)</span>
+                      <span className="font-bold text-slate-900 text-xs">Shekanna H</span>
                       <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-purple-100 text-purple-800">
                         Chief LMS Architect
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-500 block font-mono">
-                      Phone: 7022615394 • shekanna@shekslms.com
+                      Phone: 7022615394 • shekannah2003@gmail.com
                     </span>
                   </div>
                 </div>
@@ -2276,7 +2530,7 @@ export const LearnerDashboard: React.FC = () => {
                   onClick={() =>
                     setActiveWebinarModal({
                       title: 'Operating Systems (OS): Kernel Internals, Virtual Memory Paging & Concurrency',
-                      instructor: 'Shekanna H (Male)',
+                      instructor: 'Shekanna H',
                       role: 'Chief LMS Architect & Founder',
                       phone: '7022615394',
                       attendees: 248,
@@ -2570,7 +2824,7 @@ export const LearnerDashboard: React.FC = () => {
                     </span>
                   </h3>
                   <div className="flex items-center gap-3 text-xs text-slate-400 mt-0.5">
-                    <span>Instructor: <strong className="text-white">Shekanna H (Male)</strong></span>
+                    <span>Instructor: <strong className="text-white">Shekanna H</strong></span>
                     <span>•</span>
                     <span className="flex items-center gap-1 text-emerald-400">
                       <Users className="w-3.5 h-3.5" /> 248 Engineers
@@ -2729,6 +2983,19 @@ export const LearnerDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Streak Badges & LinkedIn-Style Daily Tech Puzzles Modal */}
+      <StreakBadgesModal
+        isOpen={streakModalOpen}
+        onClose={() => setStreakModalOpen(false)}
+        currentStreak={streakDays}
+        onStreakUpdate={(days) => {
+          setStreakDays(days);
+          try {
+            localStorage.setItem('sheks_lms_streak_days', days.toString());
+          } catch {}
+        }}
+      />
     </div>
   );
 };

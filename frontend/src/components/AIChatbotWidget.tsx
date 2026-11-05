@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Send, Bot, Sparkles, User, BookOpen } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { API_BASE_URL } from '../services/api';
 
 interface ChatMessage {
   id: string;
@@ -24,10 +25,10 @@ export const AIChatbotWidget: React.FC = () => {
   const [isTyping, setIsTyping] = useState(false);
 
   const quickQuestions = [
+    'What are the batch timings for AWS?',
     'Which courses offer hands-on projects?',
     'What is the Full-Stack TS schedule?',
     'Who developed SHEK\'sLMS?',
-    'How do mock interviews work?',
   ];
 
   const handleSend = async (textToSend?: string) => {
@@ -45,11 +46,11 @@ export const AIChatbotWidget: React.FC = () => {
     if (!textToSend) setInput('');
     setIsTyping(true);
 
-    const studentEmail = currentUser?.email || 'hhusenappa112@gmail.com';
+    const studentEmail = currentUser?.email || 'shekannah2003@gmail.com';
 
     // 1. Attempt live Google Gemini response via backend API
     try {
-      const res = await fetch('http://127.0.0.1:5000/api/v1/ai/chat-assistant', {
+      const res = await fetch(`${API_BASE_URL}/api/v1/ai/chat-assistant`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -59,7 +60,7 @@ export const AIChatbotWidget: React.FC = () => {
           question: query,
           courseTitle: "SHEK'sLMS Global Platform",
           lessonContext:
-            "Architected by Shekanna H (+91 7022615394). Subsidized courses below ₹800 with live capstone projects, YouTube demos, interview placement, and verifiable certificates at www.shek'slms.com.",
+            "Architected by Shekanna H (+91 7022615394). Subsidized courses below ₹800 with live capstone projects, YouTube demos, interview placement, and verifiable certificates at www.shekslms.com.",
           history: currentHistory.map((m) => ({ sender: m.sender, text: m.text })),
           userEmail: studentEmail,
         }),
@@ -74,7 +75,7 @@ export const AIChatbotWidget: React.FC = () => {
               id: `ai-${Date.now()}`,
               sender: 'ai',
               text: result.data.reply,
-              source: result.data.source || 'Google Gemini 3.8 Flash Live Engine',
+              source: result.data.source || 'SHEK\'sLMS Intelligence',
             },
           ]);
           setIsTyping(false);
@@ -90,8 +91,71 @@ export const AIChatbotWidget: React.FC = () => {
     let source = '';
     const lower = query.toLowerCase();
 
+    const isTimingQuery = (
+      lower.includes('timing') ||
+      lower.includes('schedule') ||
+      lower.includes('batch') ||
+      lower.includes('class time') ||
+      lower.includes('start date') ||
+      lower.includes('fee') ||
+      lower.includes('cost') ||
+      lower.includes('how much')
+    );
+
+    // AWS CloudFormation
+    if (lower.includes('cloudformation') || lower.includes('cloud formation')) {
+      reply = `**AWS CloudFormation** is Amazon's native **Infrastructure as Code (IaC)** service.\n\n` +
+        `• **Declarative Templates**: Define resources (EC2, S3, VPC, RDS) in YAML or JSON.\n` +
+        `• **Stacks**: Manage collections of related AWS resources as a single unified deployment unit.\n` +
+        `• **Change Sets**: Preview infrastructure changes before deploying updates.\n` +
+        `• **Drift Detection**: Detect manual out-of-band changes made in the AWS console.\n` +
+        `• **Automatic Rollback**: Restores previous stable state if provisioning fails.\n\n` +
+        `*Covered in Module 4 of the AWS Solutions Architect & DevOps Track at SHEK'sLMS.*`;
+      source = 'AWS Certified Cloud Solutions Architect — Module 4: Infrastructure as Code';
+    } else if ((lower.includes('aws') || lower.includes('cloud') || lower.includes('devops')) && isTimingQuery) {
+      reply = `📅 **AWS Certified Cloud Solutions Architect & DevOps Engineering — Batch Timings & Schedule**\n\n` +
+        `• **Regular Weekday Batch**: Monday to Friday, **7:30 PM – 9:00 PM IST** (1.5 hrs/day)\n` +
+        `• **Weekend Fast-Track Batch**: Saturday & Sunday, **10:00 AM – 1:00 PM IST** (3 hrs/day)\n` +
+        `• **Next Batch Commencing**: **November 15, 2026**\n` +
+        `• **Training Mode**: Live Interactive Classes + 24/7 HD Class Recordings & Cloud Labs\n` +
+        `• **Duration**: 8 Weeks (Comprehensive Industrial Curriculum)\n` +
+        `• **Tuition**: Specially subsidized at **₹699** (strictly below ₹800, zero hidden fees)\n` +
+        `• **Instructor**: Shekanna H, Founder & Principal Cloud Architect (12+ Years Enterprise Architecture)\n` +
+        `• **Key Modules**: AWS VPC Networking, EC2 Auto-Scaling, S3, IAM Security, Docker Containers, Kubernetes Cluster Deployment, and Terraform Infrastructure as Code (IaC).\n` +
+        `• **Industrial Capstone**: Multi-Region High-Availability AWS Cloud Infrastructure with Terraform & GitHub Actions CI/CD.\n` +
+        `• **Certification**: Verifiable Digital Certificate with Credential ID + Live Code Defense Viva.\n\n` +
+        `💡 *For fast-track seat reservation or one-on-one inquiries, call or WhatsApp Shekanna H at +91 7022615394.*`;
+      source = 'SHEK\'sLMS Enterprise Course Catalog — Cloud & DevOps Schedule';
+    } else if (isTimingQuery) {
+      if (lower.includes('dsa') || lower.includes('algorithm')) {
+        reply = `📅 **DSA Problem Solving Masterclass**: Tue, Thu, Sat **6:30 PM – 8:00 PM IST**. Next Batch: **November 17, 2026**. Fee: **₹649**. WhatsApp +91 7022615394 to enroll!`;
+        source = 'DSA Batch Schedule';
+      } else if (lower.includes('operating system') || lower.includes('os')) {
+        reply = `📅 **Operating Systems (Kernel & Concurrency)**: Mon, Wed, Fri **7:00 PM – 8:30 PM IST**. Next Batch: **November 16, 2026**. Fee: **100% FREE (₹0)**!`;
+        source = 'Operating Systems Batch Schedule';
+      } else if (lower.includes('python') || lower.includes('data analyst')) {
+        reply = `📅 **Python for Data Analytics & BI**: Mon, Wed, Fri **6:30 PM – 8:00 PM IST**. Next Batch: **November 20, 2026**. Fee: **₹599**. WhatsApp +91 7022615394!`;
+        source = 'Data Analytics Batch Schedule';
+      } else if (lower.includes('mern') || lower.includes('react') || lower.includes('fullstack')) {
+        reply = `📅 **Full-Stack MERN & React 19**: Tue, Thu, Sat **8:00 PM – 9:30 PM IST**. Next Batch: **November 18, 2026**. Fee: **₹699**. WhatsApp +91 7022615394!`;
+        source = 'Full-Stack MERN Batch Schedule';
+      } else {
+        reply = `📅 **SHEK'sLMS Master Batch Schedule & Timings**:\n\n` +
+          `• **AWS Cloud & DevOps**: Mon-Fri 7:30 PM - 9:00 PM IST (Next: Nov 15, 2026) — ₹699\n` +
+          `• **Operating Systems (OS)**: Mon, Wed, Fri 7:00 PM - 8:30 PM IST (Next: Nov 16, 2026) — FREE\n` +
+          `• **Data Structures & Algorithms (DSA)**: Tue, Thu, Sat 6:30 PM - 8:00 PM IST (Next: Nov 17, 2026) — ₹649\n` +
+          `• **Full-Stack MERN**: Tue, Thu, Sat 8:00 PM - 9:30 PM IST (Next: Nov 18, 2026) — ₹699\n` +
+          `• **Computer Networking**: Tue, Thu 7:00 PM - 8:30 PM IST (Next: Nov 19, 2026) — FREE\n` +
+          `• **Python & Data Analytics**: Mon, Wed, Fri 6:30 PM - 8:00 PM IST (Next: Nov 20, 2026) — ₹599\n` +
+          `• **Linux Administration**: Mon, Wed 8:30 PM - 10:00 PM IST (Next: Nov 21, 2026) — ₹499\n` +
+          `• **System Design (SD)**: Sat-Sun 10:00 AM - 1:00 PM IST (Next: Nov 22, 2026) — ₹749\n` +
+          `• **Generative AI & LLMs**: Sat-Sun 4:00 PM - 6:00 PM IST (Next: Nov 23, 2026) — FREE\n\n` +
+          `💡 *All tracks include live mentor reviews with Shekanna H. Call or WhatsApp +91 7022615394 for registration.*`;
+        source = "SHEK'sLMS Master Batch Schedule Registry";
+      }
+    }
     // OS
-    if (lower.includes('virtual memory') || lower.includes('paging') || lower.includes('thrashing') || lower.includes('page fault')) {
+    else if (lower.includes('virtual memory') || lower.includes('paging') || lower.includes('thrashing') || lower.includes('page fault')) {
       reply = 'Virtual Memory maps virtual process addresses to physical frames using the MMU and page tables. When a page isn\'t in RAM, a Page Fault trap swaps it in from disk. Thrashing occurs when continuous page swapping degrades CPU throughput.';
       source = 'Operating Systems — Memory Architecture & Paging';
     } else if (lower.includes('process') && lower.includes('thread')) {
@@ -177,7 +241,7 @@ export const AIChatbotWidget: React.FC = () => {
       reply = 'All courses on SHEK\'sLMS are specially subsidized strictly BELOW ₹800 (ranging from ₹499 to ₹799). Moreover, foundation courses in Operating Systems (OS), Computer Networking, Generative AI, and QA Automation are completely FREE (₹0).';
       source = 'Tuition & Subsidized Fees Registry';
     } else if (lower.includes('shekanna') || lower.includes('develop') || lower.includes('who') || lower.includes('phone') || lower.includes('contact')) {
-      reply = 'SHEK\'sLMS was designed and architected by Shekanna H (Male), Founder & Lead Architect based in Bengaluru, Karnataka, India. Official Portal: www.shek\'slms.com. For batch enrollment or value-added partnerships, call or WhatsApp Shekanna H at +91 7022615394.';
+      reply = 'SHEK\'sLMS was designed and architected by Shekanna H, Founder & Lead Architect based in Bengaluru, Karnataka, India. Official Portal: www.shekslms.com (Email: shekannah2003@gmail.com). For batch enrollment or value-added partnerships, call or WhatsApp Shekanna H at +91 7022615394.';
       source = 'Platform Leadership & Architectural Registry';
     } else if (lower.includes('project') || lower.includes('capstone')) {
       reply = 'Every course includes a 4-6 week Industrial Capstone Project deployed on GitHub with CI/CD, live mentor reviews by Shekanna H, and a formal code defense viva prior to certification.';

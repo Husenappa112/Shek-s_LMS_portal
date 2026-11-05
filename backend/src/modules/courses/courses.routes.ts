@@ -52,6 +52,15 @@ router.get('/', async (req, res: Response) => {
   }
 });
 
+// GET /api/v1/courses/registrations - List all registered students (Protected: Admins & Trainers only)
+router.get('/registrations', authenticateJWT, requireRoles(['SUPER_ADMIN', 'ORG_ADMIN', 'TRAINER']), async (req, res: Response) => {
+  res.json({
+    success: true,
+    total: registrationsDb.length,
+    data: registrationsDb,
+  });
+});
+
 // GET /api/v1/courses/:id - Course full details
 router.get('/:id', async (req, res: Response) => {
   try {
@@ -250,15 +259,6 @@ router.post('/register', async (req, res: Response) => {
       error: { code: 'REGISTRATION_ERROR', message: 'Failed to process course registration' },
     });
   }
-});
-
-// GET /api/v1/courses/registrations - List all registered students
-router.get('/registrations', async (req, res: Response) => {
-  res.json({
-    success: true,
-    total: registrationsDb.length,
-    data: registrationsDb,
-  });
 });
 
 export default router;

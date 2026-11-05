@@ -6,8 +6,23 @@ import {
   evaluateAssignmentWithAI,
   recommendLearningPathWithAI,
 } from './ai.service.js';
+import rateLimit from 'express-rate-limit';
 
 const router = Router();
+
+// AI Query Rate Limiter: Protects Gemini API quotas and prevents Denial-of-Service
+const aiRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 AI inquiries per minute
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: { code: 'AI_RATE_LIMIT_EXCEEDED', message: 'AI inquiry rate limit exceeded. Please wait a moment before sending more queries.' },
+  },
+});
+
+router.use(aiRateLimiter);
 
 // POST /api/v1/ai/generate-course (TalentCraft AI)
 router.post('/generate-course', async (req: Request, res: Response) => {

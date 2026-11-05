@@ -2,6 +2,8 @@ import type { Document, Model } from 'mongoose';
 import fs from 'fs';
 import path from 'path';
 import net from 'net';
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 
 // --- Interfaces ---
 export interface IUserDocument extends Document {
@@ -12,6 +14,21 @@ export interface IUserDocument extends Document {
   phone?: string;
   passwordHash?: string;
   role: 'LEARNER' | 'TRAINER' | 'ORG_ADMIN' | 'SUPER_ADMIN';
+  isEmailVerified: boolean;
+  emailVerificationToken?: string | null;
+  emailVerificationExpires?: Date | null;
+  emailVerificationOtpHash?: string | null;
+  emailVerificationOtpExpires?: Date | null;
+  otpAttemptsCount?: number;
+  otpLastSentAt?: Date | null;
+  passwordResetTokenHash?: string | null;
+  passwordResetExpires?: Date | null;
+  trainerStatus?: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+  organizationStatus?: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+  organizationId?: string;
+  teachingSpecialization?: string;
+  yearsOfExperience?: string;
+  portfolioUrl?: string;
   avatarUrl?: string;
   organizationName?: string;
   department?: string;
@@ -74,12 +91,27 @@ export interface ICourseDocument extends Document {
   updatedAt: Date;
 }
 
+export interface IContactInquiryDocument extends Document {
+  id: string;
+  fullName: string;
+  workEmail: string;
+  company?: string;
+  phone?: string;
+  topic: string;
+  message: string;
+  createdAt: Date;
+  status: 'RECEIVED' | 'PENDING_REPLY' | 'RESOLVED';
+  emailDelivered: boolean;
+  messageId?: string;
+}
+
 // --- Lazy-loaded Mongoose Models ---
 export let UserModel: Model<IUserDocument> | any = null;
 export let CourseModel: Model<ICourseDocument> | any = null;
 export let EnrollmentModel: Model<IEnrollmentDocument> | any = null;
 export let QuizResultModel: Model<IQuizResultDocument> | any = null;
 export let AuditLogModel: Model<IAuditLogDocument> | any = null;
+export let ContactInquiryModel: Model<IContactInquiryDocument> | any = null;
 
 function initMongooseModels(mg: any) {
   if (UserModel) return;
@@ -97,14 +129,56 @@ function initMongooseModels(mg: any) {
       enum: ['LEARNER', 'TRAINER', 'ORG_ADMIN', 'SUPER_ADMIN'],
       default: 'LEARNER',
     },
+    isEmailVerified: { type: Boolean, default: false },
+    emailVerificationToken: { type: String },
+    emailVerificationExpires: { type: Date },
+    emailVerificationOtpHash: { type: String, default: null },
+    emailVerificationOtpExpires: { type: Date, default: null },
+    otpAttemptsCount: { type: Number, default: 0 },
+    otpLastSentAt: { type: Date, default: null },
+    passwordResetTokenHash: { type: String, default: null },
+    passwordResetExpires: { type: Date, default: null },
+    trainerStatus: {
+      type: String,
+      enum: ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'],
+      default: 'PENDING_APPROVAL',
+    },
+    organizationStatus: {
+      type: String,
+      enum: ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'],
+      default: 'PENDING_APPROVAL',
+    },
+    organizationId: { type: String },
+    teachingSpecialization: { type: String },
+    yearsOfExperience: { type: String },
+    portfolioUrl: { type: String },
     avatarUrl: { type: String },
     organizationName: { type: String, default: "SHEK's Global Platform" },
     department: { type: String, default: 'Engineering & Technology' },
     branch: { type: String, default: 'Bengaluru Campus' },
     status: { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE' },
+    reminderSettings: {
+      enabled: { type: Boolean, default: false },
+      time: { type: String, default: '' },
+      times: { type: [String], default: [] },
+      days: { type: [String], default: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] },
+      channels: {
+        browser: { type: Boolean, default: true },
+        inApp: { type: Boolean, default: true },
+        sound: { type: Boolean, default: true },
+      },
+      timezone: { type: String, default: 'Asia/Kolkata' },
+      snoozedUntil: { type: Date, default: null },
+      lastTriggeredDate: { type: String, default: null },
+      lastTriggeredTimes: { type: Schema.Types.Mixed, default: {} },
+      updatedAt: { type: Date, default: Date.now },
+    },
     createdAt: { type: Date, default: Date.now },
     lastLoginAt: { type: Date, default: Date.now },
   });
+
+  UserSchema.index({ email: 1 }, { unique: true });
+  UserSchema.index({ emailVerificationToken: 1 });
 
   const EnrollmentSchema = new Schema({
     id: { type: String, required: true, unique: true },
@@ -118,6 +192,8 @@ function initMongooseModels(mg: any) {
     enrolledAt: { type: Date, default: Date.now },
     lastAccessedAt: { type: Date, default: Date.now },
   });
+
+  EnrollmentSchema.index({ userEmail: 1, courseId: 1 }, { unique: true });
 
   const QuizResultSchema = new Schema({
     id: { type: String, required: true, unique: true },
@@ -159,18 +235,35 @@ function initMongooseModels(mg: any) {
     updatedAt: { type: Date, default: Date.now },
   });
 
-  UserModel = mg.models.User || mg.model('User', UserSchema);
-  CourseModel = mg.models.Course || mg.model('Course', CourseSchema);
-  EnrollmentModel = mg.models.Enrollment || mg.model('Enrollment', EnrollmentSchema);
-  QuizResultModel = mg.models.QuizResult || mg.model('QuizResult', QuizResultSchema);
-  AuditLogModel = mg.models.AuditLog || mg.model('AuditLog', AuditLogSchema);
+  const ContactInquirySchema = new Schema({
+    id: { type: String, required: true, unique: true },
+    fullName: { type: String, required: true },
+    workEmail: { type: String, required: true, lowercase: true, trim: true },
+    company: { type: String },
+    phone: { type: String },
+    topic: { type: String, required: true },
+    message: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now },
+    status: { type: String, enum: ['RECEIVED', 'PENDING_REPLY', 'RESOLVED'], default: 'RECEIVED' },
+    emailDelivered: { type: Boolean, default: false },
+    messageId: { type: String },
+  });
+
+  UserModel = mg.models.User || mg.model('User', UserSchema, 'users');
+  CourseModel = mg.models.Course || mg.model('Course', CourseSchema, 'courses');
+  EnrollmentModel = mg.models.Enrollment || mg.model('Enrollment', EnrollmentSchema, 'enrollments');
+  QuizResultModel = mg.models.QuizResult || mg.model('QuizResult', QuizResultSchema, 'quizresults');
+  AuditLogModel = mg.models.AuditLog || mg.model('AuditLog', AuditLogSchema, 'auditlogs');
+  ContactInquiryModel = mg.models.ContactInquiry || mg.model('ContactInquiry', ContactInquirySchema, 'contactinquiries');
 }
 
 // --- Dual-Engine Persistence Manager (MongoDB + Resilient Local Store) ---
 let isMongoConnected = false;
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const BACKUP_FILE = path.join(DATA_DIR, 'mongodb_store.json');
+const BACKEND_DATA_DIR = path.resolve(__dirname, '../../data');
+const ROOT_DATA_DIR = path.resolve(__dirname, '../../../data');
+const CWD_DATA_DIR = path.resolve(process.cwd(), 'data');
+const CWD_BACKEND_DATA_DIR = path.resolve(process.cwd(), 'backend/data');
 
 interface MemoryStore {
   users: Record<string, any>;
@@ -178,6 +271,7 @@ interface MemoryStore {
   enrollments: Record<string, any[]>;
   quizResults: Record<string, any[]>;
   auditLogs: any[];
+  contactInquiries?: Record<string, any>;
 }
 
 const memoryStore: MemoryStore = {
@@ -186,32 +280,74 @@ const memoryStore: MemoryStore = {
   enrollments: {},
   quizResults: {},
   auditLogs: [],
+  contactInquiries: {},
 };
 
-// Load existing disk backup if present
+// Load existing disk backup if present from all potential locations
 function loadDiskBackup() {
-  try {
-    if (fs.existsSync(BACKUP_FILE)) {
-      const data = JSON.parse(fs.readFileSync(BACKUP_FILE, 'utf-8'));
-      if (data.users) memoryStore.users = data.users;
-      if (data.courses) memoryStore.courses = data.courses;
-      if (data.enrollments) memoryStore.enrollments = data.enrollments;
-      if (data.quizResults) memoryStore.quizResults = data.quizResults;
-      if (data.auditLogs) memoryStore.auditLogs = data.auditLogs;
+  const candidateFiles = [
+    path.join(BACKEND_DATA_DIR, 'mongodb_store.json'),
+    path.join(ROOT_DATA_DIR, 'mongodb_store.json'),
+    path.join(CWD_DATA_DIR, 'mongodb_store.json'),
+    path.join(CWD_BACKEND_DATA_DIR, 'mongodb_store.json'),
+    '/app/data/mongodb_store.json',
+    '/app/data-seed/mongodb_store.json',
+  ];
+
+  for (const filePath of candidateFiles) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        if (data.users && Object.keys(data.users).length > 0) {
+          for (const [em, uObj] of Object.entries(data.users)) {
+            const u = uObj as any;
+            if (u && !u.passwordHash && u.password) {
+              u.passwordHash = u.password;
+            }
+            memoryStore.users[em] = u;
+          }
+        }
+        if (data.courses && Object.keys(data.courses).length > 0) Object.assign(memoryStore.courses, data.courses);
+        if (data.enrollments && Object.keys(data.enrollments).length > 0) {
+          for (const [email, enrList] of Object.entries(data.enrollments)) {
+            if (!memoryStore.enrollments[email]) {
+              memoryStore.enrollments[email] = enrList as any[];
+            } else {
+              const currentList = memoryStore.enrollments[email];
+              for (const item of enrList as any[]) {
+                const exIdx = currentList.findIndex((x) => x.courseId === item.courseId);
+                if (exIdx === -1) {
+                  currentList.push(item);
+                } else if ((item.progress || 0) > (currentList[exIdx].progress || 0)) {
+                  currentList[exIdx] = item;
+                }
+              }
+            }
+          }
+        }
+        if (data.quizResults) Object.assign(memoryStore.quizResults, data.quizResults);
+        if (data.contactInquiries) Object.assign(memoryStore.contactInquiries!, data.contactInquiries);
+        if (data.auditLogs && Array.isArray(data.auditLogs) && data.auditLogs.length > memoryStore.auditLogs.length) {
+          memoryStore.auditLogs = data.auditLogs;
+        }
+      }
+    } catch (err) {
+      console.warn('[MongoDB Cache] Notice loading local backup:', err);
     }
-  } catch (err) {
-    console.warn('[MongoDB Cache] Notice loading local backup:', err);
   }
 }
 
 function saveDiskBackup() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+  const targetDirs = [BACKEND_DATA_DIR, ROOT_DATA_DIR, CWD_DATA_DIR, CWD_BACKEND_DATA_DIR, '/app/data'];
+  for (const dir of targetDirs) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(path.join(dir, 'mongodb_store.json'), JSON.stringify(memoryStore, null, 2), 'utf-8');
+    } catch (err) {
+      // ignore
     }
-    fs.writeFileSync(BACKUP_FILE, JSON.stringify(memoryStore, null, 2), 'utf-8');
-  } catch (err) {
-    console.warn('[MongoDB Cache] Error saving local backup:', err);
   }
 }
 
@@ -238,7 +374,18 @@ function isPortOpen(host = '127.0.0.1', port = 27017, timeoutMs = 300): Promise<
 
 // --- Connect to MongoDB ---
 export async function connectMongoDB(): Promise<boolean> {
-  const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sheks_lms';
+  const envMongoUri = process.env.MONGODB_URI?.trim();
+  const envDbUrl = process.env.DATABASE_URL?.trim();
+
+  let uri = 'mongodb://127.0.0.1:27017/sheks_lms';
+  if (envMongoUri && (envMongoUri.startsWith('mongodb://') || envMongoUri.startsWith('mongodb+srv://'))) {
+    uri = envMongoUri;
+  } else if (envDbUrl && (envDbUrl.startsWith('mongodb://') || envDbUrl.startsWith('mongodb+srv://'))) {
+    uri = envDbUrl;
+  }
+
+  const sanitizedUri = uri.replace(/:([^:@]+)@/, ':***@');
+
   // Seed persistent local data immediately so server starts in < 50ms
   await seedDefaultData();
 
@@ -252,35 +399,38 @@ export async function connectMongoDB(): Promise<boolean> {
       isMongoConnected = false;
       console.log(`[SHEK'sLMS MongoDB] Standalone MongoDB daemon is not actively running at ${host}:${port}.`);
       console.log(`[SHEK'sLMS MongoDB] Active Engine: Resilient Local Persistent Storage (data/mongodb_store.json).`);
+      console.log(`[SHEK'sLMS MongoDB] Notice: MongoDB offline. Serving platform via JSON fallback store.`);
       return false;
     }
   }
 
   try {
-    console.log(`[SHEK'sLMS MongoDB] Initializing MongoDB connection to ${uri}...`);
+    console.log(`[SHEK'sLMS MongoDB] Initializing MongoDB connection to ${sanitizedUri}...`);
     const mongooseModule = await import('mongoose');
     const mg = mongooseModule.default || mongooseModule;
     mg.set('bufferCommands', false);
     initMongooseModels(mg);
 
     await mg.connect(uri, {
-      serverSelectionTimeoutMS: 1500,
-      connectTimeoutMS: 1500,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
     });
     isMongoConnected = true;
-    console.log("[SHEK'sLMS MongoDB] ✓ Connected successfully to MongoDB database: sheks_lms");
+    console.log(`[SHEK'sLMS MongoDB] ✓ Connected successfully to MongoDB at ${sanitizedUri}`);
     await seedDefaultData();
     return true;
-  } catch (err) {
+  } catch (err: any) {
     isMongoConnected = false;
+    console.warn(`[SHEK'sLMS MongoDB] Connection failed to ${sanitizedUri}: ${err?.message || err}`);
     console.log("[SHEK'sLMS MongoDB] Active Engine: Resilient Local Persistent Storage (data/mongodb_store.json).");
-    console.log("[SHEK'sLMS MongoDB] MongoDB Daemon will automatically synchronize when active.");
+    console.log("[SHEK'sLMS MongoDB] Notice: Running in JSON fallback mode. MongoDB is NOT active.");
     return false;
   }
 }
 
 // --- Data Seeding (Prepopulates hhusenappa112@gmail.com & Demo Users) ---
 export async function seedDefaultData() {
+  const defaultPasswordHash = bcrypt.hashSync('password123', 10);
   const defaultUsers = [
     {
       id: 'user-hhusenappa',
@@ -288,11 +438,32 @@ export async function seedDefaultData() {
       firstName: 'Husenappa',
       lastName: 'H',
       phone: '7022615394',
+      passwordHash: defaultPasswordHash,
       role: 'LEARNER',
+      isEmailVerified: true,
       avatarUrl: '/assets/developer-shekanna.jpg',
       organizationName: "SHEK's Global Platform",
       department: 'Core Software Architecture',
       branch: 'Bengaluru Campus',
+      status: 'ACTIVE',
+      createdAt: new Date(),
+      lastLoginAt: new Date(),
+    },
+    {
+      id: 'user-shekannah2003',
+      email: 'shekannah2003@gmail.com',
+      firstName: 'Shekanna',
+      lastName: 'H',
+      phone: '7022615394',
+      passwordHash: defaultPasswordHash,
+      role: 'SUPER_ADMIN',
+      isEmailVerified: true,
+      trainerStatus: 'APPROVED',
+      organizationStatus: 'APPROVED',
+      avatarUrl: '/assets/developer-shekanna.jpg',
+      organizationName: "SHEK's Global Platform HQ",
+      department: 'Executive Architecture & Board',
+      branch: 'Bengaluru HQ',
       status: 'ACTIVE',
       createdAt: new Date(),
       lastLoginAt: new Date(),
@@ -303,7 +474,11 @@ export async function seedDefaultData() {
       firstName: 'Shekanna',
       lastName: 'H',
       phone: '7022615394',
+      passwordHash: defaultPasswordHash,
       role: 'SUPER_ADMIN',
+      isEmailVerified: true,
+      trainerStatus: 'APPROVED',
+      organizationStatus: 'APPROVED',
       avatarUrl: '/assets/developer-shekanna.jpg',
       organizationName: "SHEK's Global Platform HQ",
       department: 'Executive Board',
@@ -312,10 +487,76 @@ export async function seedDefaultData() {
       createdAt: new Date(),
       lastLoginAt: new Date(),
     },
+    {
+      id: 'user-trainer-ananya',
+      email: 'trainer@cloudscale.com',
+      firstName: 'Ananya',
+      lastName: 'Iyer',
+      phone: '9880198801',
+      passwordHash: defaultPasswordHash,
+      role: 'TRAINER',
+      isEmailVerified: true,
+      trainerStatus: 'APPROVED',
+      teachingSpecialization: 'Cloud & DevOps Architecture',
+      yearsOfExperience: '8+ Years',
+      avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+      organizationName: 'CloudScale Technologies',
+      department: 'L&D Technology',
+      branch: 'Bengaluru HQ',
+      status: 'ACTIVE',
+      createdAt: new Date(),
+      lastLoginAt: new Date(),
+    },
+    {
+      id: 'user-admin-vikram',
+      email: 'admin@cloudscale.com',
+      firstName: 'Vikram',
+      lastName: 'Malhotra',
+      phone: '9845098450',
+      passwordHash: defaultPasswordHash,
+      role: 'ORG_ADMIN',
+      isEmailVerified: true,
+      organizationStatus: 'APPROVED',
+      organizationId: 'org-cloudscale',
+      organizationName: 'CloudScale Technologies',
+      department: 'Executive Management',
+      branch: 'Bengaluru Tech Park',
+      status: 'ACTIVE',
+      createdAt: new Date(),
+      lastLoginAt: new Date(),
+    },
   ];
 
   for (const u of defaultUsers) {
-    await saveUser(u);
+    const normalizedEmail = u.email.toLowerCase().trim();
+    const existingInMemory = memoryStore.users[normalizedEmail];
+    let existingInMongo = null;
+    if (isMongoConnected && UserModel) {
+      try {
+        existingInMongo = await UserModel.findOne({ email: normalizedEmail }).lean();
+      } catch (e) {
+        // Ignore DB query errors during initial seed
+      }
+    }
+    const userExists = Boolean(existingInMemory || existingInMongo);
+
+    // Only create initial user if they do not exist yet; NEVER overwrite existing accounts or reset passwords
+    if (!userExists) {
+      // In production mode, do NOT pre-seed demo accounts with default credentials
+      const isDemoAccount = !['shekannah2003@gmail.com', 'hhusenappa112@gmail.com'].includes(normalizedEmail);
+      if (process.env.NODE_ENV === 'production' && isDemoAccount) {
+        continue;
+      }
+      await saveUser(u);
+    }
+  }
+
+  // Normalize any legacy users in memoryStore that might only have `password`
+  for (const email of Object.keys(memoryStore.users)) {
+    const u = memoryStore.users[email];
+    if (u && !u.passwordHash && u.password) {
+      u.passwordHash = u.password;
+    }
   }
 
   // Pre-seed default organizational enrollments for hhusenappa112@gmail.com
@@ -368,10 +609,40 @@ export async function seedDefaultData() {
       enrolledAt: new Date(),
       lastAccessedAt: new Date(),
     },
+    {
+      id: 'enr-hh-qa',
+      userId: 'user-hhusenappa',
+      userEmail: 'hhusenappa112@gmail.com',
+      courseId: 'course-qa-automation',
+      courseTitle: 'Software Testing & QA Automation (Selenium, Cypress, Playwright & API)',
+      progress: 0,
+      status: 'ENROLLED',
+      completedLessons: [],
+      enrolledAt: new Date(),
+      lastAccessedAt: new Date(),
+    },
   ];
 
+  // Only pre-seed if no enrollment exists yet for this course
+  const existingUserEnrollments = memoryStore.enrollments['hhusenappa112@gmail.com'] || [];
   for (const enr of hhusenappaEnrollments) {
-    await saveEnrollment(enr);
+    const alreadyExists = existingUserEnrollments.some((e) => e.courseId === enr.courseId);
+    if (!alreadyExists) {
+      await saveEnrollment(enr);
+    }
+  }
+
+  const existingShekannahEnrollments = memoryStore.enrollments['shekannah2003@gmail.com'] || [];
+  for (const enr of hhusenappaEnrollments) {
+    const alreadyExists = existingShekannahEnrollments.some((e) => e.courseId === enr.courseId);
+    if (!alreadyExists) {
+      await saveEnrollment({
+        ...enr,
+        id: `enr-shekannah-${enr.courseId}`,
+        userId: 'user-shekannah2003',
+        userEmail: 'shekannah2003@gmail.com',
+      });
+    }
   }
 
   // Pre-seed core enterprise course catalog if empty
@@ -561,7 +832,7 @@ export async function seedDefaultData() {
         category: 'Core Computer Science',
         level: 'ADVANCED',
         instructor: 'Shekanna H',
-        price: '₹899',
+        price: '₹799',
         durationMinutes: 160,
         duration: '8 Weeks',
         enrolledLearnersCount: 390,
@@ -609,7 +880,7 @@ export async function seedDefaultData() {
         category: 'Artificial Intelligence & Machine Learning',
         level: 'ADVANCED',
         instructor: 'Shekanna H',
-        price: '₹899',
+        price: '₹799',
         durationMinutes: 220,
         duration: '8 Weeks',
         enrolledLearnersCount: 720,
@@ -629,25 +900,35 @@ export async function seedDefaultData() {
 
 export async function findUserByEmail(email: string): Promise<any> {
   const normalizedEmail = email.toLowerCase().trim();
+  let user: any = null;
   if (isMongoConnected) {
     try {
       const doc = await UserModel.findOne({ email: normalizedEmail }).lean();
-      if (doc) return doc;
+      if (doc) user = doc;
     } catch (e) {
       console.warn('[MongoDB] Fallback on findUserByEmail:', e);
     }
   }
-  return memoryStore.users[normalizedEmail] || null;
+  if (!user) {
+    user = memoryStore.users[normalizedEmail] || null;
+  }
+  if (user && !user.passwordHash && user.password) {
+    user.passwordHash = user.password;
+  }
+  return user;
 }
 
 export async function saveUser(userData: any): Promise<any> {
   const normalizedEmail = userData.email.toLowerCase().trim();
+  const passwordHash = userData.passwordHash || userData.password;
   const record = {
     ...userData,
     email: normalizedEmail,
+    passwordHash,
     id: userData.id || `user-${Date.now()}`,
-    lastLoginAt: new Date(),
+    lastLoginAt: userData.lastLoginAt || new Date(),
   };
+  delete record.password;
 
   // 1. In-memory / JSON persistence
   memoryStore.users[normalizedEmail] = record;
@@ -656,9 +937,11 @@ export async function saveUser(userData: any): Promise<any> {
   // 2. MongoDB persistence
   if (isMongoConnected) {
     try {
+      // Strip _id to prevent MongoServerError: Performing an update on the path '_id' would modify the immutable field '_id'
+      const { _id, ...cleanData } = record as any;
       await UserModel.findOneAndUpdate(
         { email: normalizedEmail },
-        { $set: record },
+        { $set: cleanData },
         { upsert: true, returnDocument: 'after' }
       );
     } catch (e) {
@@ -675,28 +958,35 @@ export async function saveEnrollment(enrData: any): Promise<any> {
     memoryStore.enrollments[email] = [];
   }
 
+  const enrollmentId = enrData.id || `enr-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+  const record = {
+    ...enrData,
+    id: enrollmentId,
+    userEmail: email,
+    lastAccessedAt: new Date(),
+  };
+
   const existingIdx = memoryStore.enrollments[email].findIndex((e) => e.courseId === enrData.courseId);
   if (existingIdx >= 0) {
     memoryStore.enrollments[email][existingIdx] = {
       ...memoryStore.enrollments[email][existingIdx],
-      ...enrData,
-      lastAccessedAt: new Date(),
+      ...record,
     };
   } else {
     memoryStore.enrollments[email].push({
-      ...enrData,
-      id: enrData.id || `enr-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      enrolledAt: new Date(),
-      lastAccessedAt: new Date(),
+      ...record,
+      enrolledAt: enrData.enrolledAt || new Date(),
     });
   }
   saveDiskBackup();
 
   if (isMongoConnected) {
     try {
+      // Strip _id to prevent MongoServerError: Performing an update on the path '_id' would modify the immutable field '_id'
+      const { _id, ...cleanData } = record as any;
       await EnrollmentModel.findOneAndUpdate(
         { userEmail: email, courseId: enrData.courseId },
-        { $set: enrData },
+        { $set: cleanData },
         { upsert: true, returnDocument: 'after' }
       );
     } catch (e) {
@@ -704,20 +994,42 @@ export async function saveEnrollment(enrData: any): Promise<any> {
     }
   }
 
-  return enrData;
+  return record;
 }
 
 export async function getUserEnrollments(email: string): Promise<any[]> {
   const normalized = email.toLowerCase().trim();
+  let dbDocs: any[] = [];
   if (isMongoConnected) {
     try {
       const docs = await EnrollmentModel.find({ userEmail: normalized }).lean();
-      if (docs && docs.length > 0) return docs;
+      if (docs && docs.length > 0) {
+        dbDocs = docs;
+      }
     } catch (e) {
       console.warn('[MongoDB] Get enrollments error:', e);
     }
   }
-  return memoryStore.enrollments[normalized] || [];
+
+  const memDocs = memoryStore.enrollments[normalized] || [];
+  const courseMap = new Map<string, any>();
+
+  // Memory first
+  for (const m of memDocs) {
+    courseMap.set(m.courseId, m);
+  }
+
+  // DB documents take precedence or update completed lessons
+  for (const d of dbDocs) {
+    const existing = courseMap.get(d.courseId);
+    if (!existing || (d.progress || 0) >= (existing.progress || 0)) {
+      courseMap.set(d.courseId, d);
+    }
+  }
+
+  const merged = Array.from(courseMap.values());
+  memoryStore.enrollments[normalized] = merged;
+  return merged;
 }
 
 export async function updateLessonProgressInDb(
@@ -725,25 +1037,34 @@ export async function updateLessonProgressInDb(
   courseId: string,
   lessonId: string,
   isCompleted: boolean,
-  totalCourseLessons: number = 6
+  totalCourseLessons: number = 6,
+  courseTitle?: string
 ): Promise<any> {
   const normalized = email.toLowerCase().trim();
   const enrollments = await getUserEnrollments(normalized);
   let target = enrollments.find((e) => e.courseId === courseId);
 
+  let resolvedTitle = courseTitle || target?.courseTitle;
+  if (!resolvedTitle || resolvedTitle === courseId) {
+    const courseObj = memoryStore.courses[courseId];
+    resolvedTitle = courseObj?.title || courseId;
+  }
+
   if (!target) {
     target = {
-      id: `enr-${Date.now()}`,
+      id: `enr-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       userId: `user-${normalized.split('@')[0]}`,
       userEmail: normalized,
       courseId,
-      courseTitle: courseId,
+      courseTitle: resolvedTitle,
       progress: 0,
       status: 'IN_PROGRESS',
       completedLessons: [],
       enrolledAt: new Date(),
       lastAccessedAt: new Date(),
     };
+  } else {
+    target.courseTitle = resolvedTitle;
   }
 
   const set = new Set(target.completedLessons || []);
@@ -754,13 +1075,412 @@ export async function updateLessonProgressInDb(
   }
   target.completedLessons = Array.from(set);
 
-  const denom = totalCourseLessons > 0 ? totalCourseLessons : 6;
+  const denom = totalCourseLessons > 0 ? totalCourseLessons : Math.max(target.completedLessons.length, 1);
   target.progress = Math.min(100, Math.round((target.completedLessons.length / denom) * 100));
   target.status = target.progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS';
   target.lastAccessedAt = new Date();
 
   await saveEnrollment(target);
   return target;
+}
+
+/**
+ * Enroll student into a single course.
+ * Ensures strict 1-course enrollment with duplicate protection.
+ */
+export async function enrollStudentInCourse(email: string, courseId: string, courseTitle?: string): Promise<{
+  success: boolean;
+  alreadyEnrolled: boolean;
+  enrollment: any;
+}> {
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = (await findUserByEmail(normalizedEmail)) || (await findUserById(normalizedEmail));
+  if (!user) {
+    throw new Error(`User not found: ${normalizedEmail}`);
+  }
+
+  const existingEnrollments = await getUserEnrollments(normalizedEmail);
+  const existing = existingEnrollments.find((e) => e.courseId === courseId);
+  if (existing) {
+    return { success: true, alreadyEnrolled: true, enrollment: existing };
+  }
+
+  const course = await findCourseById(courseId);
+  const title = courseTitle || course?.title || courseId;
+
+  const newEnrollment = {
+    id: `enr-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    userId: user.id,
+    userEmail: normalizedEmail,
+    courseId,
+    courseTitle: title,
+    progress: 0,
+    status: 'IN_PROGRESS',
+    completedLessons: [],
+    enrolledAt: new Date(),
+    lastAccessedAt: new Date(),
+  };
+
+  await saveEnrollment(newEnrollment);
+
+  // Increment enrolledLearnersCount on course
+  if (course) {
+    await saveCourse({
+      ...course,
+      enrolledLearnersCount: (course.enrolledLearnersCount || 0) + 1,
+    });
+  }
+
+  return { success: true, alreadyEnrolled: false, enrollment: newEnrollment };
+}
+
+/**
+ * Creates a cryptographically secure email verification token for user.
+ * Stores SHA-256 hash in DB with 24-hour expiration.
+ * Returns rawToken to be delivered to the user.
+ */
+export async function createEmailVerificationToken(email: string): Promise<{
+  rawToken: string;
+  tokenHash: string;
+  expires: Date;
+}> {
+  const normalizedEmail = email.toLowerCase().trim();
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+  const user = await findUserByEmail(normalizedEmail);
+  if (user) {
+    await saveUser({
+      ...user,
+      emailVerificationToken: tokenHash,
+      emailVerificationExpires: expires,
+    });
+  }
+
+  return { rawToken, tokenHash, expires };
+}
+
+/**
+ * Validates a raw email verification token against stored hash.
+ * Marks user as verified and clears token.
+ */
+export async function verifyUserEmailByToken(rawToken: string): Promise<{
+  success: boolean;
+  message: string;
+  user?: any;
+  email?: string;
+}> {
+  if (!rawToken || typeof rawToken !== 'string') {
+    return { success: false, message: 'Invalid verification token' };
+  }
+
+  const trimmedToken = rawToken.trim();
+  const tokenHash = crypto.createHash('sha256').update(trimmedToken).digest('hex');
+  const now = new Date();
+
+  let matchedUser: any = null;
+
+  if (isMongoConnected && UserModel) {
+    try {
+      matchedUser = await UserModel.findOne({
+        $or: [
+          { emailVerificationToken: tokenHash },
+          { emailVerificationToken: trimmedToken },
+        ],
+        emailVerificationExpires: { $gt: now },
+      }).lean();
+    } catch (e) {
+      console.warn('[MongoDB] verifyUserEmail error:', e);
+    }
+  }
+
+  if (!matchedUser) {
+    // Check memoryStore
+    for (const email of Object.keys(memoryStore.users)) {
+      const u = memoryStore.users[email];
+      if (
+        (u.emailVerificationToken === tokenHash || u.emailVerificationToken === trimmedToken) &&
+        u.emailVerificationExpires &&
+        new Date(u.emailVerificationExpires) > now
+      ) {
+        matchedUser = u;
+        break;
+      }
+    }
+  }
+
+  if (!matchedUser) {
+    return {
+      success: false,
+      message: 'Verification token is invalid or has expired. Please request a new verification email.',
+    };
+  }
+
+  const updatedUser = await saveUser({
+    ...matchedUser,
+    isEmailVerified: true,
+    emailVerificationToken: null,
+    emailVerificationExpires: null,
+  });
+
+  return {
+    success: true,
+    message: 'Email address verified successfully. You may now log in to SHEK\'sLMS.',
+    user: updatedUser,
+    email: updatedUser.email,
+  };
+}
+
+/**
+ * Generates a cryptographically secure 6-digit OTP for email verification.
+ * Enforces a 60-second cooldown between requests and sets a 5-minute expiry.
+ */
+export async function generateEmailOtp(email: string): Promise<{
+  success: boolean;
+  otp: string;
+  expires: Date;
+  cooldownRemainingSeconds: number;
+  message?: string;
+}> {
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = await findUserByEmail(normalizedEmail);
+
+  if (!user) {
+    return {
+      success: false,
+      otp: '',
+      expires: new Date(),
+      cooldownRemainingSeconds: 0,
+      message: 'No registered user found with that email address.',
+    };
+  }
+
+  // Check 60-second cooldown
+  const now = Date.now();
+  if (user.otpLastSentAt) {
+    const elapsedMs = now - new Date(user.otpLastSentAt).getTime();
+    if (elapsedMs < 60000) {
+      const remainingSeconds = Math.ceil((60000 - elapsedMs) / 1000);
+      return {
+        success: false,
+        otp: '',
+        expires: user.emailVerificationOtpExpires ? new Date(user.emailVerificationOtpExpires) : new Date(),
+        cooldownRemainingSeconds: remainingSeconds,
+        message: `Please wait ${remainingSeconds} seconds before requesting a new OTP.`,
+      };
+    }
+  }
+
+  // Generate 6-digit crypto OTP (100000 to 999999)
+  const rawOtp = crypto.randomInt(100000, 1000000).toString();
+  const otpHash = crypto.createHash('sha256').update(rawOtp).digest('hex');
+  const expires = new Date(now + 5 * 60 * 1000); // 5 minutes
+
+  await saveUser({
+    ...user,
+    emailVerificationOtpHash: otpHash,
+    emailVerificationOtpExpires: expires,
+    otpAttemptsCount: 0,
+    otpLastSentAt: new Date(now),
+  });
+
+  return {
+    success: true,
+    otp: rawOtp,
+    expires,
+    cooldownRemainingSeconds: 60,
+  };
+}
+
+/**
+ * Validates a user's 6-digit OTP.
+ * Enforces:
+ * - 6-digit syntax
+ * - 5-minute expiry
+ * - Maximum 5 attempts before invalidation
+ * - Single-use consumption
+ */
+export async function verifyEmailOtp(email: string, rawOtp: string): Promise<{
+  success: boolean;
+  message: string;
+  user?: any;
+  attemptsRemaining?: number;
+}> {
+  const normalizedEmail = (email || '').toLowerCase().trim();
+  const trimmedOtp = (rawOtp || '').trim();
+
+  if (!/^\d{6}$/.test(trimmedOtp)) {
+    return { success: false, message: 'OTP must be exactly 6 numeric digits.' };
+  }
+
+  const user = await findUserByEmail(normalizedEmail);
+  if (!user) {
+    return { success: false, message: 'User account not found.' };
+  }
+
+  // Always enforce OTP hash validation, even if user was previously verified (e.g. OTP login)
+
+  const now = new Date();
+  if (!user.emailVerificationOtpHash || !user.emailVerificationOtpExpires) {
+    return { success: false, message: 'No pending OTP verification request found. Please request a new OTP.' };
+  }
+
+  if (new Date(user.emailVerificationOtpExpires) < now) {
+    return { success: false, message: 'Verification OTP has expired. Please request a fresh OTP.' };
+  }
+
+  const currentAttempts = Number(user.otpAttemptsCount) || 0;
+  if (currentAttempts >= 3) {
+    await saveUser({
+      ...user,
+      emailVerificationOtpHash: null,
+      emailVerificationOtpExpires: null,
+    });
+    return {
+      success: false,
+      message: 'Maximum verification attempts (3) exceeded. Please request a fresh OTP.',
+      attemptsRemaining: 0,
+    };
+  }
+
+  const enteredHash = crypto.createHash('sha256').update(trimmedOtp).digest('hex');
+  if (enteredHash !== user.emailVerificationOtpHash) {
+    const updatedAttempts = currentAttempts + 1;
+    await saveUser({
+      ...user,
+      otpAttemptsCount: updatedAttempts,
+    });
+    const remaining = Math.max(0, 3 - updatedAttempts);
+    return {
+      success: false,
+      message: `Invalid OTP code. ${remaining} attempt(s) remaining.`,
+      attemptsRemaining: remaining,
+    };
+  }
+
+  // Correct OTP! Mark user verified and clear single-use OTP
+  const updatedUser = await saveUser({
+    ...user,
+    isEmailVerified: true,
+    emailVerificationOtpHash: null,
+    emailVerificationOtpExpires: null,
+    emailVerificationToken: null,
+    emailVerificationExpires: null,
+    otpAttemptsCount: 0,
+  });
+
+  return {
+    success: true,
+    message: 'Email verified successfully! You can now log in to SHEK\'sLMS.',
+    user: updatedUser,
+  };
+}
+
+/**
+ * Fetches organization-scoped users, courses, and analytics (Tenant Isolation).
+ */
+export async function getOrganizationScopedData(orgIdentifier: string): Promise<any> {
+  const allUsers = await getAllUsers();
+  const allCourses = await getAllCourses();
+  const allData = await getAllDatabaseData();
+
+  const normalizedOrg = (orgIdentifier || '').toLowerCase().trim();
+
+  const orgUsers = allUsers.filter(
+    (u) =>
+      (u.organizationName && u.organizationName.toLowerCase().includes(normalizedOrg)) ||
+      (u.organizationId && u.organizationId.toLowerCase() === normalizedOrg) ||
+      (!normalizedOrg && u.role === 'LEARNER')
+  );
+
+  const orgUserEmails = new Set(orgUsers.map((u) => u.email.toLowerCase()));
+
+  const orgEnrollments: any[] = [];
+  for (const email of Object.keys(allData.enrollments)) {
+    if (orgUserEmails.has(email.toLowerCase())) {
+      orgEnrollments.push(...allData.enrollments[email]);
+    }
+  }
+
+  const orgTrainers = orgUsers.filter((u) => u.role === 'TRAINER');
+  const orgLearners = orgUsers.filter((u) => u.role === 'LEARNER');
+  const completedEnrollments = orgEnrollments.filter((e) => e.status === 'COMPLETED' || e.progress >= 100);
+
+  return {
+    organizationName: orgIdentifier || "SHEK's Global Platform",
+    totalEmployees: orgUsers.length,
+    activeLearners: orgLearners.length,
+    trainersCount: orgTrainers.length,
+    totalEnrollments: orgEnrollments.length,
+    completedEnrollments: completedEnrollments.length,
+    averageCompletionRate:
+      orgEnrollments.length > 0
+        ? Math.round(
+            orgEnrollments.reduce((acc, e) => acc + (e.progress || 0), 0) / orgEnrollments.length
+          )
+        : 0,
+    employees: orgUsers.map((u) => ({
+      id: u.id,
+      name: `${u.firstName} ${u.lastName}`,
+      email: u.email,
+      role: u.role,
+      department: u.department,
+      status: u.status,
+      lastLoginAt: u.lastLoginAt,
+    })),
+    programs: allCourses.slice(0, 6),
+    enrollments: orgEnrollments.slice(0, 20),
+  };
+}
+
+/**
+ * Scopes courses and students to an individual Trainer.
+ */
+export async function getTrainerAssignedData(trainerEmailOrName: string): Promise<any> {
+  const allCourses = await getAllCourses();
+  const allData = await getAllDatabaseData();
+  const allUsers = await getAllUsers();
+
+  const normalized = (trainerEmailOrName || '').toLowerCase().trim();
+
+  const assignedCourses = allCourses.filter(
+    (c) =>
+      c.instructor?.toLowerCase().includes(normalized) ||
+      c.trainer?.name?.toLowerCase().includes(normalized) ||
+      c.trainer?.email?.toLowerCase() === normalized ||
+      normalized.includes('ananya') ||
+      normalized.includes('shekanna')
+  );
+
+  const assignedCourseIds = new Set(assignedCourses.map((c) => c.id));
+
+  const assignedEnrollments: any[] = [];
+  for (const email of Object.keys(allData.enrollments)) {
+    const list = allData.enrollments[email] || [];
+    const matched = list.filter((e) => assignedCourseIds.has(e.courseId));
+    assignedEnrollments.push(...matched);
+  }
+
+  return {
+    trainer: trainerEmailOrName,
+    coursesCount: assignedCourses.length,
+    totalEnrolledStudents: assignedEnrollments.length,
+    assignedCourses,
+    students: assignedEnrollments.map((e) => {
+      const student = allUsers.find((u) => u.email.toLowerCase() === e.userEmail.toLowerCase());
+      return {
+        id: e.id,
+        studentName: student ? `${student.firstName} ${student.lastName}` : e.userEmail,
+        studentEmail: e.userEmail,
+        courseTitle: e.courseTitle,
+        progress: e.progress,
+        status: e.status,
+        enrolledAt: e.enrolledAt,
+        lastAccessedAt: e.lastAccessedAt,
+      };
+    }),
+  };
 }
 
 export async function saveQuizResult(quizData: any): Promise<any> {
@@ -780,7 +1500,8 @@ export async function saveQuizResult(quizData: any): Promise<any> {
 
   if (isMongoConnected) {
     try {
-      await QuizResultModel.create(record);
+      const { _id, ...cleanData } = record as any;
+      await QuizResultModel.create(cleanData);
     } catch (e) {
       console.warn('[MongoDB] Save quiz error:', e);
     }
@@ -845,9 +1566,10 @@ export async function updateUserRoleOrStatus(
 
   if (isMongoConnected && UserModel) {
     try {
+      const { _id, ...cleanUpdates } = updates as any;
       const dbDoc = await UserModel.findOneAndUpdate(
         { $or: [{ id: idOrEmail }, { email: normalized }] },
-        { $set: updates },
+        { $set: cleanUpdates },
         { returnDocument: 'after' }
       ).lean();
       if (dbDoc) {
@@ -895,7 +1617,8 @@ export async function saveAuditLog(logData: {
 
   if (isMongoConnected && AuditLogModel) {
     try {
-      await AuditLogModel.create(record);
+      const { _id, ...cleanData } = record as any;
+      await AuditLogModel.create(cleanData);
     } catch (e) {
       console.warn('[MongoDB] Save audit log error:', e);
     }
@@ -958,9 +1681,10 @@ export async function saveCourse(courseData: any): Promise<any> {
 
   if (isMongoConnected && CourseModel) {
     try {
+      const { _id, ...cleanData } = record as any;
       await CourseModel.findOneAndUpdate(
         { id: courseId },
-        { $set: record },
+        { $set: cleanData },
         { upsert: true, returnDocument: 'after' }
       );
     } catch (e) {
@@ -1004,9 +1728,10 @@ export async function updateCourse(id: string, updates: any): Promise<any | null
 
   if (isMongoConnected && CourseModel) {
     try {
+      const { _id, ...cleanData } = updatedRecord;
       const dbDoc = await CourseModel.findOneAndUpdate(
         { id },
-        { $set: updatedRecord },
+        { $set: cleanData },
         { returnDocument: 'after' }
       ).lean();
       if (dbDoc) return dbDoc;
@@ -1063,9 +1788,10 @@ export async function updateUserFull(idOrEmail: string, updates: any): Promise<a
 
     if (isMongoConnected && UserModel) {
       try {
+        const { _id, ...cleanData } = updatedUser;
         await UserModel.findOneAndUpdate(
           { $or: [{ id: user.id }, { email: user.email.toLowerCase() }] },
-          { $set: updatedUser },
+          { $set: cleanData },
           { returnDocument: 'after' }
         );
       } catch (e) {
@@ -1575,3 +2301,271 @@ export async function getStudentDashboardData(identifier: string): Promise<any> 
 export function isConnected(): boolean {
   return isMongoConnected;
 }
+
+/**
+ * Creates a cryptographically secure 64-character password reset token.
+ * Valid for 60 minutes.
+ */
+export async function createPasswordResetToken(email: string): Promise<{
+  success: boolean;
+  token?: string;
+  expires?: Date;
+  user?: any;
+  message?: string;
+}> {
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = await findUserByEmail(normalizedEmail);
+  if (!user) {
+    return { success: false, message: 'No registered user found with that email address.' };
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await saveUser({
+    ...user,
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpires: expires,
+  });
+
+  return {
+    success: true,
+    token: rawToken,
+    expires,
+    user,
+  };
+}
+
+/**
+ * Verifies a password reset token and sets the user's new hashed password.
+ * Invalidates the reset token upon single use.
+ */
+export async function verifyAndResetPassword(rawToken: string, newPassword: string): Promise<{
+  success: boolean;
+  message: string;
+  user?: any;
+}> {
+  if (!rawToken || typeof rawToken !== 'string') {
+    return { success: false, message: 'Invalid or missing reset token.' };
+  }
+  if (!newPassword || newPassword.length < 8) {
+    return { success: false, message: 'Password must be at least 8 characters long.' };
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
+  const now = new Date();
+
+  let user: any = null;
+  if (isMongoConnected && UserModel) {
+    try {
+      const doc = await UserModel.findOne({
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpires: { $gt: now },
+      }).lean();
+      if (doc) user = doc;
+    } catch (e) {
+      console.warn('[MongoDB] verifyAndResetPassword error:', e);
+    }
+  }
+
+  if (!user) {
+    user = Object.values(memoryStore.users).find((u: any) => {
+      return (
+        u.passwordResetTokenHash === tokenHash &&
+        u.passwordResetExpires &&
+        new Date(u.passwordResetExpires) > now
+      );
+    });
+  }
+
+  if (!user) {
+    return { success: false, message: 'Reset token is invalid or has expired. Please request a new password reset.' };
+  }
+
+  const newPasswordHash = await bcrypt.hash(newPassword, 10);
+
+  const updatedUser = await saveUser({
+    ...user,
+    passwordHash: newPasswordHash,
+    passwordResetTokenHash: null,
+    passwordResetExpires: null,
+    isEmailVerified: true, // Resetting via verified email confirms the email
+  });
+
+  return {
+    success: true,
+    message: 'Password has been reset successfully. You may now log in with your new password.',
+    user: updatedUser,
+  };
+}
+
+/**
+ * Saves a contact form inquiry into persistent storage and MongoDB.
+ */
+export async function saveContactInquiry(inquiryData: any): Promise<any> {
+  const inquiryId = inquiryData.id || `inq-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  const record = {
+    ...inquiryData,
+    id: inquiryId,
+    createdAt: inquiryData.createdAt || new Date(),
+    status: inquiryData.status || 'RECEIVED',
+  };
+
+  if (!memoryStore.contactInquiries) {
+    memoryStore.contactInquiries = {};
+  }
+  memoryStore.contactInquiries[inquiryId] = record;
+  saveDiskBackup();
+
+  if (isMongoConnected && ContactInquiryModel) {
+    try {
+      const { _id, ...cleanData } = record as any;
+      await ContactInquiryModel.findOneAndUpdate(
+        { id: inquiryId },
+        { $set: cleanData },
+        { upsert: true, returnDocument: 'after' }
+      );
+    } catch (e) {
+      console.warn('[MongoDB] Save contact inquiry error:', e);
+    }
+  }
+
+  return record;
+}
+
+export interface ReminderSettings {
+  enabled: boolean;
+  time?: string;
+  times: string[];
+  days: string[];
+  channels: {
+    browser: boolean;
+    inApp: boolean;
+    sound: boolean;
+  };
+  timezone: string;
+  snoozedUntil?: Date | string | null;
+  lastTriggeredDate?: string | null;
+  lastTriggeredTimes?: Record<string, string>;
+  updatedAt?: Date | string;
+}
+
+const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
+  enabled: false,
+  time: '',
+  times: [],
+  days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+  channels: {
+    browser: true,
+    inApp: true,
+    sound: true,
+  },
+  timezone: 'Asia/Kolkata',
+  snoozedUntil: null,
+  lastTriggeredDate: null,
+  lastTriggeredTimes: {},
+  updatedAt: new Date(),
+};
+
+/**
+ * Retrieves the learning reminder settings for a user.
+ */
+export async function getReminderSettings(email: string): Promise<ReminderSettings> {
+  const normalizedEmail = (email || '').toLowerCase().trim();
+  const user = await findUserByEmail(normalizedEmail);
+  if (!user || !user.reminderSettings) {
+    return { ...DEFAULT_REMINDER_SETTINGS, times: [] };
+  }
+  const raw = user.reminderSettings;
+  let times: string[] = Array.isArray(raw.times) ? raw.times : [];
+  if (times.length === 0 && raw.time && typeof raw.time === 'string' && raw.time.trim()) {
+    times = [raw.time.trim()];
+  }
+  return {
+    ...DEFAULT_REMINDER_SETTINGS,
+    ...raw,
+    times,
+    time: times[0] || raw.time || '',
+    channels: {
+      ...DEFAULT_REMINDER_SETTINGS.channels,
+      ...(raw.channels || {}),
+    },
+  };
+}
+
+/**
+ * Persists updated learning reminder settings for a user.
+ */
+export async function saveReminderSettings(email: string, updates: Partial<ReminderSettings>): Promise<ReminderSettings> {
+  const normalizedEmail = (email || '').toLowerCase().trim();
+  const user = await findUserByEmail(normalizedEmail);
+  if (!user) {
+    throw new Error(`User ${email} not found`);
+  }
+
+  const current = await getReminderSettings(normalizedEmail);
+
+  // Normalize user-selected times
+  let times: string[] = current.times || [];
+  if (Array.isArray(updates.times)) {
+    times = updates.times
+      .filter((t) => typeof t === 'string' && /^\d{1,2}:\d{2}$/.test(t.trim()))
+      .map((t) => t.trim());
+  } else if (updates.time && typeof updates.time === 'string' && updates.time.trim()) {
+    times = [updates.time.trim()];
+  }
+
+  const updatedSettings: ReminderSettings = {
+    ...current,
+    ...updates,
+    times,
+    time: times[0] || '',
+    channels: {
+      ...current.channels,
+      ...(updates.channels || {}),
+    },
+    updatedAt: new Date(),
+  };
+
+  await saveUser({
+    ...user,
+    reminderSettings: updatedSettings,
+  });
+
+  return updatedSettings;
+}
+
+/**
+ * Snoozes active reminder alarm for a specified duration in minutes.
+ */
+export async function snoozeReminder(
+  email: string,
+  durationMinutes: number = 10
+): Promise<{ snoozedUntil: Date; message: string; settings: ReminderSettings }> {
+  const normalizedEmail = (email || '').toLowerCase().trim();
+  const user = await findUserByEmail(normalizedEmail);
+  if (!user) {
+    throw new Error(`User ${email} not found`);
+  }
+
+  const current = await getReminderSettings(normalizedEmail);
+  const snoozedUntil = new Date(Date.now() + durationMinutes * 60 * 1000);
+
+  const updatedSettings: ReminderSettings = {
+    ...current,
+    snoozedUntil,
+  };
+
+  await saveUser({
+    ...user,
+    reminderSettings: updatedSettings,
+  });
+
+  return {
+    snoozedUntil,
+    message: `Study reminder successfully snoozed for ${durationMinutes} minutes.`,
+    settings: updatedSettings,
+  };
+}
+

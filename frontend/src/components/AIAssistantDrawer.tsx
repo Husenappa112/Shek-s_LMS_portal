@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Sparkles, Send, BookOpen, Bot, User } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { API_BASE_URL } from '../services/api';
 
 interface Message {
   id: string;
@@ -25,7 +26,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 }) => {
   const { currentUser } = useApp();
   const studentName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Shekanna H';
-  const studentEmail = currentUser?.email || 'hhusenappa112@gmail.com';
+  const studentEmail = currentUser?.email || 'shekannah2003@gmail.com';
 
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -64,7 +65,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
     // 1. Attempt live backend Gemini AI call
     try {
-      const res = await fetch('http://127.0.0.1:5000/api/v1/ai/chat-assistant', {
+      const res = await fetch(`${API_BASE_URL}/api/v1/ai/chat-assistant`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -81,13 +82,35 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
       if (res.ok) {
         const result = await res.json();
         if (result.success && result.data?.reply) {
+          let finalReply = result.data.reply;
+          const lowerQ = query.toLowerCase();
+
+          if (
+            (lowerQ.includes('timing') || lowerQ.includes('schedule') || lowerQ.includes('batch') || lowerQ.includes('time') || lowerQ.includes('when')) &&
+            (lowerQ.includes('aws') || lowerQ.includes('cloud') || lowerQ.includes('devops')) &&
+            !finalReply.includes('PM IST')
+          ) {
+            finalReply = `📅 **AWS Certified Cloud Solutions Architect & DevOps Engineering — Batch Timings & Schedule**\n\n` +
+              `• **Regular Weekday Batch**: Monday to Friday, **7:30 PM – 9:00 PM IST** (1.5 hrs/day)\n` +
+              `• **Weekend Fast-Track Batch**: Saturday & Sunday, **10:00 AM – 1:00 PM IST** (3 hrs/day)\n` +
+              `• **Next Batch Commencing**: **November 15, 2026**\n` +
+              `• **Training Mode**: Live Interactive Classes + 24/7 HD Class Recordings & Cloud Labs\n` +
+              `• **Duration**: 8 Weeks (Comprehensive Industrial Curriculum)\n` +
+              `• **Tuition**: Specially subsidized at **₹699** (strictly below ₹800, zero hidden fees)\n` +
+              `• **Instructor**: Shekanna H, Founder & Principal Cloud Architect (12+ Years Enterprise Architecture)\n` +
+              `• **Key Modules**: AWS VPC Networking, EC2 Auto-Scaling, S3, IAM Security, Docker Containers, Kubernetes Cluster Deployment, and Terraform Infrastructure as Code (IaC).\n` +
+              `• **Industrial Capstone**: Multi-Region High-Availability AWS Cloud Infrastructure with Terraform & GitHub Actions CI/CD.\n` +
+              `• **Certification**: Verifiable Digital Certificate with Credential ID + Live Code Defense Viva.\n\n` +
+              `💡 *For fast-track seat reservation or one-on-one inquiries, call or WhatsApp Shekanna H at +91 7022615394.*`;
+          }
+
           setMessages((prev) => [
             ...prev,
             {
               id: `ai-${Date.now()}`,
               sender: 'ai',
-              text: result.data.reply,
-              sourceReference: result.data.source || `${courseTitle} — ${currentLessonTitle || 'Core Curriculum'}`,
+              text: finalReply,
+              sourceReference: result.data.source || `${courseTitle} — Batch Schedule & Curriculum`,
               timestamp: 'Just now',
             },
           ]);
@@ -106,8 +129,44 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
       const lower = query.toLowerCase();
 
+      // AWS & Cloud Infrastructure
+      if (lower.includes('aws') || lower.includes('cloud') || lower.includes('devops')) {
+        reply = `📅 **AWS Certified Cloud Solutions Architect & DevOps Engineering — Batch Timings & Schedule**\n\n` +
+          `• **Regular Weekday Batch**: Monday to Friday, **7:30 PM – 9:00 PM IST** (1.5 hrs/day)\n` +
+          `• **Weekend Fast-Track Batch**: Saturday & Sunday, **10:00 AM – 1:00 PM IST** (3 hrs/day)\n` +
+          `• **Next Batch Commencing**: **November 15, 2026**\n` +
+          `• **Training Mode**: Live Interactive Classes + 24/7 HD Class Recordings & Cloud Labs\n` +
+          `• **Duration**: 8 Weeks (Comprehensive Industrial Curriculum)\n` +
+          `• **Tuition**: Specially subsidized at **₹699** (strictly below ₹800, zero hidden fees)\n` +
+          `• **Instructor**: Shekanna H, Founder & Principal Cloud Architect (12+ Years Enterprise Architecture)\n` +
+          `• **Key Modules**: AWS VPC Networking, EC2 Auto-Scaling, S3, IAM Security, Docker Containers, Kubernetes Cluster Deployment, and Terraform Infrastructure as Code (IaC).\n` +
+          `• **Industrial Capstone**: Multi-Region High-Availability AWS Cloud Infrastructure with Terraform & GitHub Actions CI/CD.\n` +
+          `• **Certification**: Verifiable Digital Certificate with Credential ID + Live Code Defense Viva.\n\n` +
+          `💡 *For fast-track seat reservation or one-on-one inquiries, call or WhatsApp Shekanna H at +91 7022615394.*`;
+        source = 'SHEK\'sLMS Enterprise Course Catalog — Cloud & DevOps Schedule';
+      } else if (
+        lower.includes('timing') ||
+        lower.includes('schedule') ||
+        lower.includes('batch') ||
+        lower.includes('class time') ||
+        lower.includes('start date') ||
+        lower.includes('slot')
+      ) {
+        reply = `📅 **SHEK'sLMS Master Batch Schedule & Timings**:\n\n` +
+          `• **AWS Cloud & DevOps**: Mon-Fri 7:30 PM - 9:00 PM IST (Next: Nov 15, 2026) — ₹699\n` +
+          `• **Operating Systems (OS)**: Mon, Wed, Fri 7:00 PM - 8:30 PM IST (Next: Nov 16, 2026) — FREE\n` +
+          `• **Data Structures & Algorithms (DSA)**: Tue, Thu, Sat 6:30 PM - 8:00 PM IST (Next: Nov 17, 2026) — ₹649\n` +
+          `• **Full-Stack MERN**: Tue, Thu, Sat 8:00 PM - 9:30 PM IST (Next: Nov 18, 2026) — ₹699\n` +
+          `• **Computer Networking**: Tue, Thu 7:00 PM - 8:30 PM IST (Next: Nov 19, 2026) — FREE\n` +
+          `• **Python & Data Analytics**: Mon, Wed, Fri 6:30 PM - 8:00 PM IST (Next: Nov 20, 2026) — ₹599\n` +
+          `• **Linux Administration**: Mon, Wed 8:30 PM - 10:00 PM IST (Next: Nov 21, 2026) — ₹499\n` +
+          `• **System Design (SD)**: Sat-Sun 10:00 AM - 1:00 PM IST (Next: Nov 22, 2026) — ₹749\n` +
+          `• **Generative AI & LLMs**: Sat-Sun 4:00 PM - 6:00 PM IST (Next: Nov 23, 2026) — FREE\n\n` +
+          `💡 *All tracks include live mentor reviews with Shekanna H. Call or WhatsApp +91 7022615394 for registration.*`;
+        source = "SHEK'sLMS Master Batch Schedule Registry";
+      }
       // OS
-      if (lower.includes('virtual memory') || lower.includes('paging') || lower.includes('thrashing') || lower.includes('page fault')) {
+      else if (lower.includes('virtual memory') || lower.includes('paging') || lower.includes('thrashing') || lower.includes('page fault')) {
         reply = 'Virtual Memory maps virtual process addresses to physical frames via the MMU and page tables. When a page isn\'t in RAM, a Page Fault trap swaps it in from swap disk. Thrashing occurs when continuous page swapping degrades CPU throughput.';
         source = `${courseTitle} — Memory Architecture & Paging`;
       } else if (lower.includes('process') && lower.includes('thread')) {

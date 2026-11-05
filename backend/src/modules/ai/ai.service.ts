@@ -91,7 +91,7 @@ Return ONLY valid JSON matching this schema:
 }`;
 
       const response = await client.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3-flash-preview',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -367,66 +367,141 @@ async function _askAILearningAssistantInternal(
     }
   }
 
-  // 2. LMS COURSE CATALOG, SYLLABI, PRICING & CLOUD COMPUTING
-  if (
+  // 2. LMS COURSE CATALOG, SYLLABI, PRICING & BATCH TIMINGS
+  const isTimingOrScheduleQuery = (
+    lower.includes('timing') ||
+    lower.includes('schedule') ||
+    lower.includes('batch') ||
+    lower.includes('class time') ||
+    lower.includes('when does') ||
+    lower.includes('start date') ||
+    lower.includes('slot') ||
+    lower.includes('fee') ||
+    lower.includes('fees') ||
+    lower.includes('cost') ||
+    lower.includes('how much') ||
+    lower.includes('tuition')
+  );
+
+  const isCourseListQuery = (
     lower.includes('available courses') ||
     lower.includes('course list') ||
     lower.includes('what courses') ||
     lower.includes('courses available') ||
-    lower.includes('cloud computing') ||
-    lower.includes('aws') ||
-    lower.includes('syllabus')
-  ) {
+    (lower.includes('syllabus') && !lower.includes('what is') && !lower.includes('explain'))
+  );
+
+  if (isTimingOrScheduleQuery || isCourseListQuery) {
     try {
       const allCourses = await getAllCourses();
 
-      if (lower.includes('cloud') || lower.includes('aws') || lower.includes('devops')) {
+      if (
+        (lower.includes('cloud') || lower.includes('aws') || lower.includes('devops')) &&
+        (isTimingOrScheduleQuery || isCourseListQuery)
+      ) {
         return {
           reply:
-            `Yes! SHEK'sLMS offers the premier **AWS Certified Cloud Solutions Architect & DevOps Engineering** masterclass:\n\n` +
-            `• **Duration**: 8 Weeks (Comprehensive Industrial Track)\n` +
-            `• **Tuition**: Specially subsidized at **₹799** (strictly below ₹800)\n` +
-            `• **Key Topics**: AWS VPC Networking, EC2 Auto-Scaling, S3, IAM Security, Docker Containers, Kubernetes Cluster Deployment, and Terraform Infrastructure as Code (IaC).\n` +
-            `• **Deliverables**: Live industrial deployment project, automated CI/CD pipeline defense, and a verifiable digital certificate signed by Shekanna H.`,
-          source: 'SHEK\'sLMS Enterprise Course Catalog — Cloud & DevOps',
+            `📅 **AWS Certified Cloud Solutions Architect & DevOps Engineering — Batch Timings & Schedule**\n\n` +
+            `• **Regular Weekday Batch**: Monday to Friday, **7:30 PM – 9:00 PM IST** (1.5 hrs/day)\n` +
+            `• **Weekend Fast-Track Batch**: Saturday & Sunday, **10:00 AM – 1:00 PM IST** (3 hrs/day)\n` +
+            `• **Next Batch Commencing**: **November 15, 2026**\n` +
+            `• **Training Mode**: Live Interactive Online Sessions + 24/7 HD Class Recordings & Cloud Labs\n` +
+            `• **Duration**: 8 Weeks (Comprehensive Industrial Curriculum)\n` +
+            `• **Tuition**: Specially subsidized at **₹699** (strictly below ₹800, zero hidden fees)\n` +
+            `• **Instructor**: Shekanna H, Founder & Principal Cloud Architect (12+ Years Enterprise Architecture)\n` +
+            `• **Key Modules**: AWS VPC Networking, EC2 Auto-Scaling, S3, IAM Security, Docker Containers, Kubernetes Cluster Deployment, and Terraform Infrastructure as Code (IaC).\n` +
+            `• **Industrial Capstone**: Multi-Region High-Availability AWS Cloud Infrastructure with Terraform & GitHub Actions CI/CD.\n` +
+            `• **Certification**: Verifiable Digital Certificate with Credential ID + Live Code Defense Viva.\n\n` +
+            `💡 *For fast-track seat reservation or one-on-one inquiries, call or WhatsApp Shekanna H at +91 7022615394.*`,
+          source: 'SHEK\'sLMS Enterprise Course Catalog — Cloud & DevOps Schedule',
         };
       }
 
       if (lower.includes('dsa') || lower.includes('data structures') || lower.includes('algorithm')) {
         return {
           reply:
-            `The **Data Structures & Algorithms (Advanced Problem Solving)** curriculum covers:\n\n` +
-            `• **Module 1: Algorithmic Complexity & Optimization**: Big-O asymptotic analysis, Two Pointers, Sliding Window, and Prefix Sums.\n` +
-            `• **Module 2: Linear & Non-Linear Structures**: Doubly Linked Lists, Stacks, Queues, Binary Search Trees, and Min/Max Heaps.\n` +
-            `• **Module 3: Graph Traversal & Shortest Paths**: Breadth-First Search (BFS), Depth-First Search (DFS), Dijkstra's Algorithm, and Bellman-Ford.\n` +
-            `• **Module 4: Dynamic Programming Patterns**: Top-Down Memoization, Bottom-Up Tabulation, 0/1 Knapsack, and Longest Common Subsequence (LCS).\n\n` +
-            `Tuition is subsidized at **₹699** and includes automated test suite practice problems.`,
-          source: 'SHEK\'sLMS Syllabus — Data Structures & Algorithms',
+            `📅 **Data Structures & Algorithms (DSA): Comprehensive Problem Solving — Batch Timings & Schedule**\n\n` +
+            `• **Class Schedule**: Tuesday, Thursday & Saturday, **6:30 PM – 8:00 PM IST**\n` +
+            `• **Next Batch Commencing**: **November 17, 2026**\n` +
+            `• **Tuition**: Subsidized at **₹649** (strictly below ₹800)\n` +
+            `• **Duration**: 8 Weeks (Interactive Problem Solving & LeetCode Patterns)\n` +
+            `• **Instructor**: Shekanna H\n` +
+            `• **Curriculum Breakdown**:\n` +
+            `  - Module 1: Algorithmic Complexity, Two Pointers & Sliding Window\n` +
+            `  - Module 2: Linear & Non-Linear Structures: Doubly Linked Lists, Stacks, Queues, BST, and Heaps\n` +
+            `  - Module 3: Graph Traversal, Dijkstra's & Shortest Paths\n` +
+            `  - Module 4: Dynamic Programming Patterns (0/1 Knapsack, LCS)\n\n` +
+            `💡 *To enroll or inquire, WhatsApp / Call Shekanna H at +91 7022615394.*`,
+          source: 'SHEK\'sLMS Syllabus & Batch Schedule — Data Structures & Algorithms',
         };
       }
 
       if (lower.includes('operating system') || lower.includes('os')) {
         return {
           reply:
-            `The **Operating Systems (Core Foundations & Kernel Engineering)** curriculum includes:\n\n` +
-            `• **Module 1: Kernel Architecture & Process Management**: Process Control Block (PCB), Context Switching, Scheduling Algorithms (Round Robin, CFS).\n` +
-            `• **Module 2: Concurrency & Synchronization**: Race Conditions, Mutex, Counting Semaphores, Coffman Deadlock Conditions, Banker's Algorithm.\n` +
-            `• **Module 3: Virtual Memory & Paging**: Memory Management Unit (MMU), Multi-level Page Tables, Page Fault Traps, Thrashing, and LRU Replacement.\n` +
-            `• **Module 4: File Systems & Storage Architecture**: Inodes, Ext4/VFS, Disk Scheduling, and POSIX System Calls.\n\n` +
-            `This foundation track is **100% FREE** on SHEK'sLMS.`,
-          source: 'SHEK\'sLMS Syllabus — Operating Systems Track',
+            `📅 **Operating Systems (OS): Kernel Architecture, Virtual Memory & Concurrency — Batch Timings & Schedule**\n\n` +
+            `• **Class Schedule**: Monday, Wednesday & Friday, **7:00 PM – 8:30 PM IST**\n` +
+            `• **Next Batch Commencing**: **November 16, 2026**\n` +
+            `• **Tuition**: **100% FREE (₹0)** Foundation Track\n` +
+            `• **Duration**: 6 Weeks (Kernel Foundations & System Calls)\n` +
+            `• **Instructor**: Shekanna H\n` +
+            `• **Core Modules**: Process Scheduling (CFS/Round Robin), Mutex & Semaphores, Virtual Memory & Multi-level Paging, Ext4/VFS File Systems.\n\n` +
+            `💡 *To enroll for free, visit the Courses tab or WhatsApp Shekanna H at +91 7022615394.*`,
+          source: 'SHEK\'sLMS Syllabus & Batch Schedule — Operating Systems Track',
         };
       }
 
-      const courseSummary = allCourses
-        .map((c) => `• **${c.title}** (${c.duration || '6-8 Weeks'}) — Fee: **${c.price || 'Free'}**`)
-        .join('\n');
+      if (lower.includes('python') || lower.includes('data analyst') || lower.includes('analytics') || lower.includes('power bi')) {
+        return {
+          reply:
+            `📅 **Python for Data Analytics, Machine Learning & Business Intelligence — Batch Timings & Schedule**\n\n` +
+            `• **Class Schedule**: Monday, Wednesday & Friday, **6:30 PM – 8:00 PM IST**\n` +
+            `• **Next Batch Commencing**: **November 20, 2026**\n` +
+            `• **Tuition**: Subsidized at **₹599** (strictly below ₹800)\n` +
+            `• **Instructor**: Ananya Iyer / Shekanna H\n` +
+            `• **Core Topics**: Python NumPy, Pandas DataFrame ETL, SQL Warehousing, Power BI Executive Dashboards, and Scikit-Learn Predictive Models.\n\n` +
+            `💡 *For inquiries, call or WhatsApp +91 7022615394.*`,
+          source: 'SHEK\'sLMS Batch Schedule — Data Science & Analytics',
+        };
+      }
+
+      if (lower.includes('mern') || lower.includes('fullstack') || lower.includes('react') || lower.includes('node') || lower.includes('web development')) {
+        return {
+          reply:
+            `📅 **Full-Stack Web & MERN Development (React 19 & Node.js) — Batch Timings & Schedule**\n\n` +
+            `• **Class Schedule**: Tuesday, Thursday & Saturday, **8:00 PM – 9:30 PM IST**\n` +
+            `• **Next Batch Commencing**: **November 18, 2026**\n` +
+            `• **Tuition**: Subsidized at **₹699 - ₹749** (strictly below ₹800)\n` +
+            `• **Instructor**: Shekanna H\n` +
+            `• **Core Topics**: React 19 Server Actions, Node.js Express microservices, MongoDB schema design, Prisma ORM, Redis caching, and React Native mobile deployment.\n\n` +
+            `💡 *To reserve your slot, WhatsApp / Call Shekanna H at +91 7022615394.*`,
+          source: 'SHEK\'sLMS Batch Schedule — Full-Stack & MERN Engineering',
+        };
+      }
+
+      if (lower.includes('gen ai') || lower.includes('generative ai') || lower.includes('gemini') || lower.includes('llm')) {
+        return {
+          reply:
+            `📅 **Generative AI & LLM Engineering: Transformers, Gemini 3.8, RAG & Agents — Batch Timings & Schedule**\n\n` +
+            `• **Class Schedule**: Saturday & Sunday, **4:00 PM – 6:00 PM IST**\n` +
+            `• **Next Batch Commencing**: **November 23, 2026**\n` +
+            `• **Tuition**: **100% FREE (₹0)** Foundation Masterclass\n` +
+            `• **Instructor**: Shekanna H\n` +
+            `• **Core Topics**: Transformer Self-Attention, Google Gemini 3.8 Flash, Vector DBs (Chroma/Pinecone), Enterprise RAG, and Agentic Tool Calling.\n\n` +
+            `💡 *Join for free via the Courses tab or WhatsApp Shekanna H at +91 7022615394.*`,
+          source: 'SHEK\'sLMS Batch Schedule — Generative AI Engineering',
+        };
+      }
+
+      const scheduleSummary = allCourses
+        .map((c) => `• **${c.title}**\n  - ⏰ **Batch Timing**: ${c.scheduleTiming || 'Flexible Evening Batches'}\n  - 🗓️ **Next Batch**: ${c.batchStartDate || 'November 2026'}\n  - 💰 **Tuition**: ${c.price || 'Free'}\n  - 👨‍🏫 **Trainer**: ${c.instructor || 'Shekanna H'}`)
+        .join('\n\n');
       return {
         reply:
-          `Here are the official technical training programs currently active on SHEK'sLMS:\n\n` +
-          `${courseSummary}\n\n` +
-          `All paid masterclasses are strictly priced below ₹800, with multiple completely free foundation tracks in Operating Systems, Computer Networking, and Generative AI.`,
-        source: 'SHEK\'sLMS Live Course Catalog',
+          `Here is the official **Master Batch Schedule & Timings** for all technical tracks on SHEK'sLMS:\n\n` +
+          `${scheduleSummary}\n\n` +
+          `⭐ *All courses are taught with live interactive sessions, 24/7 HD recordings, real-world capstone projects, and verifiable certificates. For personalized batch enrollment, WhatsApp Shekanna H at +91 7022615394.*`,
+        source: 'SHEK\'sLMS Master Batch Schedule Registry',
       };
     } catch (err) {
       console.warn('[SHEK\'sLMS AI] Error fetching courses for assistant:', err);
@@ -495,19 +570,29 @@ async function _askAILearningAssistantInternal(
         ],
       });
 
-      const response = await client.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents,
-        config: {
-          systemInstruction,
-        },
-      });
+      let responseText = '';
+      for (const m of ['gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.8-flash']) {
+        try {
+          const response = await client.models.generateContent({
+            model: m,
+            contents,
+            config: {
+              systemInstruction,
+            },
+          });
+          if (response.text?.trim()) {
+            responseText = response.text.trim();
+            break;
+          }
+        } catch (mErr: any) {
+          console.warn(`[SHEK'sLMS AI] Attempt with ${m} failed:`, mErr?.message || mErr);
+        }
+      }
 
-      const text = response.text || '';
-      if (text.trim()) {
-        const sourceMatch = text.match(/SOURCE:\s*(.*)/i);
-        const answerMatch = text.match(/ANSWER:\s*([\s\S]*?)(?=SOURCE:|$)/i);
-        const reply = answerMatch && answerMatch[1] ? answerMatch[1].trim() : text.replace(/SOURCE:[\s\S]*$/i, '').trim();
+      if (responseText) {
+        const sourceMatch = responseText.match(/SOURCE:\s*(.*)/i);
+        const answerMatch = responseText.match(/ANSWER:\s*([\s\S]*?)(?=SOURCE:|$)/i);
+        const reply = answerMatch && answerMatch[1] ? answerMatch[1].trim() : responseText.replace(/SOURCE:[\s\S]*$/i, '').trim();
         const source = sourceMatch ? sourceMatch[1].trim() : `${courseTitle} — Core Curriculum`;
         return { reply, source };
       }
@@ -517,6 +602,125 @@ async function _askAILearningAssistantInternal(
   }
 
   // 5. Fallback comprehensive domain intelligence engine (answers any technical or platform question accurately)
+
+  // AWS CloudFormation & Infrastructure as Code (IaC)
+  if (lower.includes('cloudformation') || lower.includes('cloud formation')) {
+    return {
+      reply:
+        `**AWS CloudFormation** is Amazon's native **Infrastructure as Code (IaC)** service that enables developers and DevOps engineers to model, provision, and manage AWS and third-party resources declaratively using JSON or YAML configuration templates.\n\n` +
+        `### Key Architectural Concepts:\n` +
+        `• **Declarative Templates (YAML / JSON)**: You write templates specifying what cloud resources you need (e.g. EC2 instances, S3 buckets, VPCs, IAM security roles) and their properties, rather than writing procedural scripts for how to create them.\n` +
+        `• **Stacks**: The fundamental unit of management. Creating, updating, or deleting a stack manages the complete collection of provisioned resources as a single lifecycle unit.\n` +
+        `• **Change Sets**: Allows you to preview proposed infrastructure changes, dependencies, and replacements before applying updates to a live production stack.\n` +
+        `• **Drift Detection**: Analyzes whether live AWS resources have been manually modified outside of CloudFormation management and flags configuration discrepancies.\n` +
+        `• **Automated Rollback & Self-Healing**: If any resource fails to provision or updates encounter an error, CloudFormation automatically rolls back all stack changes to the last known stable state.\n\n` +
+        `### Practical CloudFormation YAML Template:\n` +
+        `\`\`\`yaml\n` +
+        `AWSTemplateFormatVersion: '2010-09-09'\n` +
+        `Description: 'SHEK\\'sLMS Secure Static S3 Bucket'\n` +
+        `Resources:\n` +
+        `  LmsStorageBucket:\n` +
+        `    Type: 'AWS::S3::Bucket'\n` +
+        `    Properties:\n` +
+        `      BucketName: !Sub '\${AWS::AccountId}-sheks-lms-assets'\n` +
+        `      VersioningConfiguration:\n` +
+        `        Status: Enabled\n` +
+        `\`\`\`\n\n` +
+        `### CloudFormation vs. Terraform:\n` +
+        `• **CloudFormation**: Native AWS service, zero-install, manages state within AWS directly with built-in rollback.\n` +
+        `• **Terraform**: Multi-cloud orchestrator using HCL, requiring remote backend state management (e.g., S3 + DynamoDB locking).\n\n` +
+        `*Hands-on CloudFormation stack deployment is taught in Module 4 of our AWS Solutions Architect & DevOps curriculum.*`,
+      source: 'AWS Certified Cloud Solutions Architect — Module 4: Infrastructure as Code (CloudFormation & IaC)',
+    };
+  }
+
+  // AWS VPC & Cloud Networking
+  if (lower.includes('vpc') || lower.includes('subnet') || lower.includes('nat gateway') || lower.includes('internet gateway') || lower.includes('cidr')) {
+    return {
+      reply:
+        `An **Amazon Virtual Private Cloud (AWS VPC)** is an isolated virtual network dedicated to your AWS account, closely resembling a traditional network that you'd operate in your own data center.\n\n` +
+        `### Core Components:\n` +
+        `• **CIDR Block**: The primary IPv4 address range (e.g. \`10.0.0.0/16\`, providing 65,536 private IP addresses).\n` +
+        `• **Subnets**: Subdivisions of your VPC bound to a specific Availability Zone (AZ). **Public Subnets** route traffic directly to an Internet Gateway (IGW), while **Private Subnets** route outbound internet traffic through a NAT Gateway.\n` +
+        `• **Route Tables**: Sets of rules (routes) that determine where network traffic from your subnet or gateway is directed.\n` +
+        `• **Security Groups vs. NACLs**: Security Groups are stateful firewalls operating at the instance/ENI level, while Network Access Control Lists (NACLs) are stateless firewalls operating at the subnet boundary.\n` +
+        `• **VPC Peering**: A private networking connection between two VPCs that enables you to route traffic between them using private IPv4 or IPv6 addresses.`,
+      source: 'AWS Certified Cloud Solutions Architect — Module 2: VPC Networking & Architecture',
+    };
+  }
+
+  // AWS EC2 & Compute
+  if (lower.includes('ec2') || lower.includes('elastic compute') || lower.includes('auto scaling') || lower.includes('load balancer') || lower.includes('alb')) {
+    return {
+      reply:
+        `**Amazon Elastic Compute Cloud (Amazon EC2)** provides scalable computing capacity in the AWS cloud. It eliminates the need to invest in hardware up front, so you can develop and deploy applications faster.\n\n` +
+        `### Key Architectural Pillars:\n` +
+        `• **Instance Families**: General Purpose (\`t4g\`, \`m6i\`), Compute Optimized (\`c6i\`), Memory Optimized (\`r6i\`), and Storage Optimized (\`i3\`).\n` +
+        `• **Elastic Block Store (EBS)**: High-performance block storage volumes (e.g. \`gp3\`, \`io2\`) attached over high-speed networks to EC2 instances.\n` +
+        `• **Application Load Balancer (ALB)**: Operates at Layer 7 (HTTP/HTTPS) to route traffic intelligently across target groups based on request paths, headers, or hostnames.\n` +
+        `• **Auto Scaling Groups (ASG)**: Automatically provisions or terminates EC2 instances based on demand policies, CPU utilization metrics, or scheduled scaling schedules.`,
+      source: 'AWS Certified Cloud Solutions Architect — Module 3: Elastic Compute & High-Availability Scaling',
+    };
+  }
+
+  // General DevOps & CI/CD
+  if ((lower.includes('devops') || lower.includes('ci/cd') || lower.includes('docker') || lower.includes('kubernetes')) && !isTimingOrScheduleQuery) {
+    return {
+      reply:
+        `**DevOps** is a set of cultural philosophies, practices, and tools that increases an organization's ability to deliver applications and services at high velocity.\n\n` +
+        `### Key DevOps Disciplines & Tooling:\n` +
+        `• **Continuous Integration (CI)**: Automates code merging, static analysis, unit testing, and build artifact creation (e.g. GitHub Actions, Jenkins, AWS CodeBuild).\n` +
+        `• **Continuous Delivery / Deployment (CD)**: Automates deployment of built releases to staging or production environments with zero downtime (e.g. ArgoCD, AWS CodeDeploy).\n` +
+        `• **Containerization (Docker)**: Packages application code along with its runtime, system tools, and libraries into lightweight, reproducible containers.\n` +
+        `• **Container Orchestration (Kubernetes / EKS)**: Manages container scheduling, autoscaling, service discovery, load balancing, and rolling rollbacks at scale.\n` +
+        `• **Observability**: Centralized logging, metrics collection, and distributed tracing (e.g. Prometheus, Grafana, AWS CloudWatch).`,
+      source: 'DevOps & Cloud Engineering — Module 1: Continuous Integration, Delivery & Containerization',
+    };
+  }
+
+  // Cloud & DevOps Batch Timings (ONLY if specifically asking about schedules/timings)
+  if ((lower.includes('aws') || lower.includes('cloud') || lower.includes('devops')) && isTimingOrScheduleQuery) {
+    return {
+      reply:
+        `📅 **AWS Certified Cloud Solutions Architect & DevOps Engineering — Batch Timings & Schedule**\n\n` +
+        `• **Regular Weekday Batch**: Monday to Friday, **7:30 PM – 9:00 PM IST** (1.5 hrs/day)\n` +
+        `• **Weekend Fast-Track Batch**: Saturday & Sunday, **10:00 AM – 1:00 PM IST** (3 hrs/day)\n` +
+        `• **Next Batch Commencing**: **November 15, 2026**\n` +
+        `• **Training Mode**: Live Interactive Online Sessions + 24/7 HD Class Recordings & Cloud Labs\n` +
+        `• **Duration**: 8 Weeks (Comprehensive Industrial Curriculum)\n` +
+        `• **Tuition**: Specially subsidized at **₹699** (strictly below ₹800, zero hidden fees)\n` +
+        `• **Instructor**: Shekanna H, Founder & Principal Cloud Architect (12+ Years Enterprise Architecture)\n` +
+        `• **Key Modules**: AWS VPC Networking, EC2 Auto-Scaling, S3, IAM Security, Docker Containers, Kubernetes Cluster Deployment, and Terraform Infrastructure as Code (IaC).\n` +
+        `• **Industrial Capstone**: Multi-Region High-Availability AWS Cloud Infrastructure with Terraform & GitHub Actions CI/CD.\n` +
+        `• **Certification**: Verifiable Digital Certificate with Credential ID + Live Code Defense Viva.\n\n` +
+        `💡 *For fast-track seat reservation or one-on-one inquiries, call or WhatsApp Shekanna H at +91 7022615394.*`,
+      source: 'SHEK\'sLMS Enterprise Course Catalog — Cloud & DevOps Schedule',
+    };
+  }
+
+  if (
+    lower.includes('timing') ||
+    lower.includes('schedule') ||
+    lower.includes('batch') ||
+    lower.includes('class time') ||
+    lower.includes('start date')
+  ) {
+    return {
+      reply:
+        `📅 **SHEK'sLMS Master Batch Schedule & Class Timings**\n\n` +
+        `• **AWS Cloud & DevOps**: Mon-Fri 7:30 PM - 9:00 PM IST (Next: Nov 15, 2026) — ₹699\n` +
+        `• **Operating Systems (OS)**: Mon, Wed, Fri 7:00 PM - 8:30 PM IST (Next: Nov 16, 2026) — FREE\n` +
+        `• **Data Structures & Algorithms (DSA)**: Tue, Thu, Sat 6:30 PM - 8:00 PM IST (Next: Nov 17, 2026) — ₹649\n` +
+        `• **Full-Stack MERN**: Tue, Thu, Sat 8:00 PM - 9:30 PM IST (Next: Nov 18, 2026) — ₹699\n` +
+        `• **Computer Networking**: Tue, Thu 7:00 PM - 8:30 PM IST (Next: Nov 19, 2026) — FREE\n` +
+        `• **Python & Data Analytics**: Mon, Wed, Fri 6:30 PM - 8:00 PM IST (Next: Nov 20, 2026) — ₹599\n` +
+        `• **Linux Administration**: Mon, Wed 8:30 PM - 10:00 PM IST (Next: Nov 21, 2026) — ₹499\n` +
+        `• **System Design (SD)**: Sat-Sun 10:00 AM - 1:00 PM IST (Next: Nov 22, 2026) — ₹749\n` +
+        `• **Generative AI & LLMs**: Sat-Sun 4:00 PM - 6:00 PM IST (Next: Nov 23, 2026) — FREE\n\n` +
+        `💡 *All courses are subsidized strictly below ₹800 or 100% FREE. Call/WhatsApp Shekanna H at +91 7022615394 for enrollment!*`,
+      source: 'SHEK\'sLMS Live Batch Schedule',
+    };
+  }
 
   // 1. Operating Systems (OS)
   if (lower.includes('virtual memory') || lower.includes('paging') || lower.includes('page fault') || lower.includes('thrashing')) {
@@ -687,7 +891,7 @@ async function _askAILearningAssistantInternal(
   // 9. LMS Platform, Tuition, Developer, Navigation & Certificates
   if (lower.includes('shekanna') || lower.includes('who made') || lower.includes('developer') || lower.includes('founder') || lower.includes('contact')) {
     return {
-      reply: 'SHEK\'sLMS was founded and architected by Shekanna H (Male), Principal Enterprise Architect based in Bengaluru, Karnataka, India. Official Portal: www.shek\'slms.com. For batch enrollment or enterprise partnerships, contact Shekanna H directly at +91 7022615394 or shekanna@shekslms.com.',
+      reply: 'SHEK\'sLMS was founded and architected by Shekanna H, Principal Enterprise Architect based in Bengaluru, Karnataka, India. Official Portal: www.shekslms.com. For batch enrollment or enterprise partnerships, contact Shekanna H directly at +91 7022615394 or shekannah2003@gmail.com.',
       source: 'Platform Leadership & Architectural Registry',
     };
   }

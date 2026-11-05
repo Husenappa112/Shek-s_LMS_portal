@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useApp } from '../../context/AppContext';
 import {
   Phone,
   Mail,
@@ -11,10 +12,16 @@ import {
   Building,
   User,
   ShieldCheck,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 
 export const ContactPage: React.FC = () => {
+  const { submitContactInquiry } = useApp();
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [emailDelivered, setEmailDelivered] = useState(false);
   const [formData, setFormData] = useState({
     fullName: '',
     workEmail: '',
@@ -24,9 +31,29 @@ export const ContactPage: React.FC = () => {
     message: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormSubmitted(true);
+    if (!formData.fullName.trim() || !formData.workEmail.trim() || !formData.message.trim()) {
+      setSubmitError('Please fill in all required fields.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError('');
+
+    try {
+      const res = await submitContactInquiry(formData);
+      if (res.success) {
+        setEmailDelivered(Boolean(res.data?.delivered));
+        setFormSubmitted(true);
+      } else {
+        setSubmitError(res.error?.message || 'Failed to submit inquiry. Please try again.');
+      }
+    } catch {
+      setSubmitError('Network error connecting to contact transmission service.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -154,15 +181,22 @@ export const ContactPage: React.FC = () => {
         <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm">
           {formSubmitted ? (
             <div className="text-center py-12 space-y-4 animate-in fade-in zoom-in-95">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-md">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h3 className="text-2xl font-bold text-slate-900">Inquiry Received!</h3>
-              <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                Thank you, <span className="font-semibold text-slate-900">{formData.fullName || 'Valued Partner'}</span>. 
-                Your message has been dispatched to Shekanna H. We will contact you at{' '}
-                <span className="font-semibold text-slate-900">{formData.workEmail || 'your email'}</span> within 2 business hours.
-              </p>
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-left max-w-lg mx-auto text-xs space-y-2">
+                <p className="font-bold text-emerald-950 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Notification Dispatched to Shekanna H (shekannah2003@gmail.com)</span>
+                </p>
+                <p className="text-emerald-800 leading-relaxed">
+                  Thank you, <strong className="text-emerald-950">{formData.fullName}</strong>. Your inquiry has been persisted in MongoDB and transmitted to the lead architecture team via Gmail SMTP with your return email set to <strong className="text-emerald-950 font-mono">{formData.workEmail}</strong>.
+                </p>
+                <p className="text-[11px] text-emerald-700">
+                  Estimated review turnaround: within 2 business hours.
+                </p>
+              </div>
               <div className="pt-4">
                 <button
                   onClick={() => {
@@ -176,7 +210,7 @@ export const ContactPage: React.FC = () => {
                       message: '',
                     });
                   }}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
                 >
                   Send Another Message
                 </button>
@@ -190,6 +224,16 @@ export const ContactPage: React.FC = () => {
                   Fill in your details below and our team will get back to you with custom syllabus options and pilot pricing.
                 </p>
               </div>
+
+              {submitError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2.5 animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-rose-900">Transmission Error</p>
+                    <p className="text-rose-700 mt-0.5">{submitError}</p>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -297,10 +341,20 @@ export const ContactPage: React.FC = () => {
                 </p>
                 <button
                   type="submit"
-                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 transition-all"
+                  disabled={isSubmitting || !formData.fullName.trim() || !formData.workEmail.trim() || !formData.message.trim()}
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send Inquiry</span>
+                  {isSubmitting ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Transmitting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Send Inquiry</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>

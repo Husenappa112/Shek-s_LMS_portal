@@ -6,66 +6,105 @@ import {
   findQuizResultsByUserIdOrEmail,
   findUserByEmail,
   findUserById,
+  enrollStudentInCourse,
 } from '../../lib/mongodb.js';
-import jwt from 'jsonwebtoken';
+import { authenticateJWT, AuthenticatedRequest } from '../../middleware/auth.js';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'sheks_lms_super_secret_jwt_key_2026_enterprise';
+
+// Apply strict JWT authentication across all student endpoints
+router.use(authenticateJWT);
 
 /**
- * Helper to identify the authenticated student from:
- * 1. Bearer JWT token in Authorization header
- * 2. x-user-email or x-user-id request header
- * 3. Query parameter ?email= or ?userId=
- * 4. Default fallback to hhusenappa112@gmail.com (the authenticated learner persona)
+ * Resolves student identifier securely:
+ * - Learners & Trainers can ONLY access their own records.
+ * - Cross-user queries (?email=victim) are forbidden for non-admins and rejected with 403.
+ * - Only SUPER_ADMIN and ORG_ADMIN can inspect other learner records.
  */
-function resolveStudentIdentifier(req: Request): string {
-  // 1. Try JWT
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    try {
-      const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, JWT_SECRET) as any;
-      if (decoded?.email) return decoded.email;
-      if (decoded?.userId) return decoded.userId;
-    } catch {
-      // invalid token, fallback to headers/query
-    }
+function resolveStudentIdentifier(req: AuthenticatedRequest, requestedEmail?: string): { identifier: string; allowed: boolean } {
+  const callerUser = req.user;
+  if (!callerUser) {
+    return { identifier: '', allowed: false };
   }
 
-  // 2. Custom session headers
-  const headerEmail = req.headers['x-user-email'];
-  if (headerEmail && typeof headerEmail === 'string' && headerEmail.trim()) {
-    return headerEmail.trim();
+  const callerEmail = callerUser.email.toLowerCase().trim();
+  const targetEmail = (requestedEmail || '').toLowerCase().trim();
+
+  // If no target specified, or target matches caller's own email/id
+  if (!targetEmail || targetEmail === callerEmail || targetEmail === callerUser.userId) {
+    return { identifier: callerEmail, allowed: true };
   }
 
-  const headerId = req.headers['x-user-id'];
-  if (headerId && typeof headerId === 'string' && headerId.trim()) {
-    return headerId.trim();
+  // Cross-user query: Only allowed for administrators
+  if (callerUser.role === 'SUPER_ADMIN' || callerUser.role === 'ORG_ADMIN') {
+    return { identifier: targetEmail, allowed: true };
   }
 
-  // 3. Query parameter
-  const queryEmail = req.query.email || req.query.userEmail;
-  if (queryEmail && typeof queryEmail === 'string' && queryEmail.trim()) {
-    return queryEmail.trim();
-  }
-
-  const queryId = req.query.id || req.query.userId;
-  if (queryId && typeof queryId === 'string' && queryId.trim()) {
-    return queryId.trim();
-  }
-
-  // 4. Default learner persona
-  return 'hhusenappa112@gmail.com';
+  return { identifier: targetEmail, allowed: false };
 }
+
+/**
+ * POST /api/student/enroll
+ * Enrolls student into a single course with duplicate prevention
+ */
+router.post('/enroll', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const requestedEmail = req.body.email;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot enroll another student." },
+      });
+      return;
+    }
+
+    const { courseId, courseTitle } = req.body;
+    if (!courseId) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'courseId is required for enrollment' },
+      });
+      return;
+    }
+
+    const result = await enrollStudentInCourse(identifier, courseId, courseTitle);
+
+    res.json({
+      success: true,
+      message: !result.alreadyEnrolled
+        ? `Successfully enrolled in ${courseTitle || courseId}`
+        : `Already enrolled in ${courseTitle || courseId}`,
+      data: result.enrollment,
+      isNew: !result.alreadyEnrolled,
+    });
+  } catch (error: any) {
+    console.error('[Student Routes] /enroll error:', error);
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: error?.message || 'Failed to enroll student' },
+    });
+  }
+});
 
 /**
  * GET /api/student/me
  * Returns authenticated student profile document (without password hash)
  */
-router.get('/me', async (req: Request, res: Response) => {
+router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const identifier = resolveStudentIdentifier(req);
+    const requestedEmail = (req.query.email || req.query.userId) as string;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot view another student's profile." },
+      });
+      return;
+    }
+
     const user = (await findUserByEmail(identifier)) || (await findUserById(identifier));
     if (!user) {
       res.status(404).json({
@@ -93,9 +132,19 @@ router.get('/me', async (req: Request, res: Response) => {
  * GET /api/student/dashboard
  * Full consolidated student dashboard dataset from MongoDB
  */
-router.get('/dashboard', async (req: Request, res: Response) => {
+router.get('/dashboard', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const identifier = resolveStudentIdentifier(req);
+    const requestedEmail = (req.query.email || req.query.userEmail) as string;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot view another student's dashboard." },
+      });
+      return;
+    }
+
     const data = await getStudentDashboardData(identifier);
 
     if (!data) {
@@ -123,9 +172,19 @@ router.get('/dashboard', async (req: Request, res: Response) => {
  * GET /api/student/performance
  * Calculates exact metrics strictly from real assessment and learning records
  */
-router.get('/performance', async (req: Request, res: Response) => {
+router.get('/performance', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const identifier = resolveStudentIdentifier(req);
+    const requestedEmail = (req.query.email || req.query.userEmail) as string;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot access another student's performance." },
+      });
+      return;
+    }
+
     const performance = await getStudentPerformance(identifier);
     res.json({
       success: true,
@@ -144,9 +203,19 @@ router.get('/performance', async (req: Request, res: Response) => {
  * GET /api/student/enrollments
  * Returns all active and completed course enrollments
  */
-router.get('/enrollments', async (req: Request, res: Response) => {
+router.get('/enrollments', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const identifier = resolveStudentIdentifier(req);
+    const requestedEmail = (req.query.email || req.query.userEmail) as string;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot access another student's enrollments." },
+      });
+      return;
+    }
+
     const enrollments = await findEnrollmentsByUserIdOrEmail(identifier);
     res.json({
       success: true,
@@ -165,9 +234,19 @@ router.get('/enrollments', async (req: Request, res: Response) => {
  * GET /api/student/quiz-results
  * Returns real quiz and assessment records
  */
-router.get('/quiz-results', async (req: Request, res: Response) => {
+router.get('/quiz-results', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const identifier = resolveStudentIdentifier(req);
+    const requestedEmail = (req.query.email || req.query.userEmail) as string;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot access another student's quiz results." },
+      });
+      return;
+    }
+
     const quizResults = await findQuizResultsByUserIdOrEmail(identifier);
     res.json({
       success: true,
@@ -186,9 +265,19 @@ router.get('/quiz-results', async (req: Request, res: Response) => {
  * GET /api/student/activity
  * Real dated learning activity timeline
  */
-router.get('/activity', async (req: Request, res: Response) => {
+router.get('/activity', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const identifier = resolveStudentIdentifier(req);
+    const requestedEmail = (req.query.email || req.query.userEmail) as string;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot access another student's activity." },
+      });
+      return;
+    }
+
     const dashboardData = await getStudentDashboardData(identifier);
     res.json({
       success: true,
@@ -207,9 +296,19 @@ router.get('/activity', async (req: Request, res: Response) => {
  * GET /api/student/certificates
  * Returns only real earned certificates
  */
-router.get('/certificates', async (req: Request, res: Response) => {
+router.get('/certificates', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const identifier = resolveStudentIdentifier(req);
+    const requestedEmail = (req.query.email || req.query.userEmail) as string;
+    const { identifier, allowed } = resolveStudentIdentifier(req, requestedEmail);
+
+    if (!allowed) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: "Access denied. You cannot access another student's certificates." },
+      });
+      return;
+    }
+
     const performance = await getStudentPerformance(identifier);
     res.json({
       success: true,

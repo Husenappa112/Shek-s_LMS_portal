@@ -1,0 +1,16 @@
+# ==============================================================================
+# SHEK'sLMS — Initial SSL Bootstrap Override
+# ==============================================================================
+# Used ONLY during first-time Let's Encrypt certificate generation to run Nginx
+# on HTTP port 80 without failing on missing SSL certificates.
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.init.yml up -d nginx
+# ==============================================================================
+
+services:
+  nginx:
+    volumes:
+      - ./nginx/nginx.init.conf:/etc/nginx/nginx.conf:ro
+      - certbot_certs:/etc/letsencrypt
+      - certbot_challenge:/var/www/certbot

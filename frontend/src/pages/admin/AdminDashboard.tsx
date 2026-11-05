@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { API_BASE_URL } from '../../services/api';
 import { INITIAL_ORGS, INITIAL_COURSES } from '../../data/mockData';
 import type { Organization, UserRole } from '../../types';
 import {
@@ -130,9 +131,9 @@ export const AdminDashboard: React.FC = () => {
       source: 'MONGODB',
     },
     {
-      id: 'user-hhusenappa',
+      id: 'user-shekanna-learner',
       name: 'Shekanna H',
-      email: 'hhusenappa112@gmail.com',
+      email: 'shekannah2003@gmail.com',
       role: 'LEARNER',
       phone: '7022615394',
       department: 'Core Software Architecture',
@@ -174,7 +175,7 @@ export const AdminDashboard: React.FC = () => {
     {
       id: 'u-4',
       name: 'Shekanna H',
-      email: 'hhusenappa112@gmail.com',
+      email: 'shekannah2003@gmail.com',
       role: 'LEARNER',
       phone: '7022615394',
       department: 'Core Software Architecture',
@@ -203,16 +204,26 @@ export const AdminDashboard: React.FC = () => {
 
   const [atRiskNudgeSent, setAtRiskNudgeSent] = useState<Record<string, boolean>>({});
 
-  // Resilient API Fetch Helper: Tries direct backend (port 5000) first, falls back to relative proxy
+  // Resilient API Fetch Helper: Automatically attaches JWT authentication token
   const fetchAdminApi = async (path: string, options?: RequestInit): Promise<Response> => {
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('sheks_lms_token') : null;
+    const mergedHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options?.headers as any),
+    };
+    const finalOptions: RequestInit = {
+      ...options,
+      headers: mergedHeaders,
+    };
     try {
-      const directUrl = `http://127.0.0.1:5000${path.startsWith('/') ? path : '/' + path}`;
-      const res = await fetch(directUrl, options);
+      const directUrl = `${API_BASE_URL}${path.startsWith('/') ? path : '/' + path}`;
+      const res = await fetch(directUrl, finalOptions);
       if (res.ok || res.status < 500) return res;
     } catch {
       // Direct connection failed, fall through to relative proxy
     }
-    return fetch(path, options);
+    return fetch(path, finalOptions);
   };
 
   // Sync live platform data dynamically from MongoDB backend APIs
@@ -255,7 +266,7 @@ export const AdminDashboard: React.FC = () => {
             branch: u.branch || 'Bengaluru Campus',
             organization: u.organizationName || "SHEK's Global Platform",
             status: u.status === 'ACTIVE' ? 'ACTIVE' : u.status === 'INACTIVE' ? 'INACTIVE' : 'SUSPENDED',
-            completedCourses: u.completedCourses || (u.email.toLowerCase() === 'hhusenappa112@gmail.com' ? 4 : u.role === 'SUPER_ADMIN' ? 9 : 2),
+            completedCourses: u.completedCourses || (u.email.toLowerCase() === 'shekannah2003@gmail.com' || u.email.toLowerCase() === 'hhusenappa112@gmail.com' ? 4 : u.role === 'SUPER_ADMIN' ? 9 : 2),
             lastActive: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
             createdAt: u.createdAt,
             source: 'MONGODB',
@@ -1886,7 +1897,7 @@ export const AdminDashboard: React.FC = () => {
                               Active User
                             </span>
                           </div>
-                          <span className="text-[10px] text-slate-400 font-mono">hhusenappa112@gmail.com</span>
+                          <span className="text-[10px] text-slate-400 font-mono">shekannah2003@gmail.com</span>
                         </div>
                       </div>
                     </td>
@@ -1932,7 +1943,7 @@ export const AdminDashboard: React.FC = () => {
                               Founder
                             </span>
                           </div>
-                          <span className="text-[10px] text-slate-400 font-mono">shekanna@shekslms.com</span>
+                          <span className="text-[10px] text-slate-400 font-mono">shekannah2003@gmail.com</span>
                         </div>
                       </div>
                     </td>
@@ -1970,7 +1981,7 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                         <div>
                           <span className="font-bold text-slate-900">Shekanna H</span>
-                          <span className="text-[10px] text-slate-400 block font-mono">hhusenappa112@gmail.com</span>
+                          <span className="text-[10px] text-slate-400 block font-mono">shekannah2003@gmail.com</span>
                         </div>
                       </div>
                     </td>
@@ -2060,7 +2071,7 @@ export const AdminDashboard: React.FC = () => {
                     <input
                       type="text"
                       readOnly
-                      value="www.shek'slms.com"
+                      value="www.shekslms.com"
                       className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-mono text-slate-800 font-bold"
                     />
                     <a
@@ -2139,7 +2150,7 @@ export const AdminDashboard: React.FC = () => {
                   }}
                 />
                 <div>
-                  <h4 className="font-extrabold text-base text-slate-900">Shekanna H (Male)</h4>
+                  <h4 className="font-extrabold text-base text-slate-900">Shekanna H</h4>
                   <p className="text-xs font-bold text-purple-700">Chief LMS Architect & Founder</p>
                   <p className="text-[11px] text-slate-500 mt-1">
                     SHEK's Global Platform HQ • Bengaluru Campus
@@ -2149,7 +2160,7 @@ export const AdminDashboard: React.FC = () => {
                       <Phone className="w-3 h-3" /> 7022615394
                     </span>
                     <span className="flex items-center gap-1">
-                      <Mail className="w-3 h-3 text-slate-400" /> shekanna@shekslms.com
+                      <Mail className="w-3 h-3 text-slate-400" /> shekannah2003@gmail.com
                     </span>
                   </div>
                 </div>

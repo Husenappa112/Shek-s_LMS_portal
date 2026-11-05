@@ -1,78 +1,362 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { DEVELOPER_INFO } from '../../data/mockData';
 import {
   Sparkles,
   CheckCircle2,
-  Clock,
-  Calendar,
   Building,
   User,
   Mail,
   Phone,
-  BookOpen,
   ArrowRight,
   ShieldCheck,
-  Award,
+  Lock,
+  Briefcase,
+  AlertCircle,
+  GraduationCap,
+  Check,
+  RefreshCw,
+  KeyRound,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 
 export const RegistrationPage: React.FC = () => {
-  const { courses, addRegistration, loginWithEmail, setActiveNavTab } = useApp();
+  const { courses, addRegistration, registerUser, verifyOtp, resendOtp, verifyEmail, loginWithEmail, setActiveNavTab } = useApp();
 
-  const [fullName, setFullName] = useState('');
+  const [role, setRole] = useState<'LEARNER' | 'TRAINER' | 'ORG_ADMIN'>('LEARNER');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [collegeOrCompany, setCollegeOrCompany] = useState('');
-  const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id || '');
-  const [preferredBatch, setPreferredBatch] = useState('Weekday Evening (7:30 PM - 9:00 PM IST)');
-  const [trainingMode, setTrainingMode] = useState('Live Interactive Online');
-  const [experienceLevel, setExperienceLevel] = useState('College Student (Final / Pre-Final Year)');
-  
+
+  // Trainer specific
+  const [teachingSpecialization, setTeachingSpecialization] = useState('Full-Stack Web & Cloud Architecture');
+  const [yearsOfExperience, setYearsOfExperience] = useState('5');
+  const [portfolioUrl, setPortfolioUrl] = useState('');
+
+  // Org Admin specific
+  const [organizationSize, setOrganizationSize] = useState('50-250');
+  const [industry, setIndustry] = useState('Technology & Cloud Services');
+
+  // Course interest (for learner)
+  const [selectedCourseId] = useState(courses[0]?.id || '');
+  const [preferredBatch] = useState('Weekday Evening (7:30 PM - 9:00 PM IST)');
+  const [trainingMode] = useState('Live Interactive Online');
+
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmedReg, setConfirmedReg] = useState<{
-    id: string;
-    courseTitle: string;
-    coursePrice: string;
+  const [errorMessage, setErrorMessage] = useState('');
+  const [existingUserEmail, setExistingUserEmail] = useState<string | null>(null);
+  const [isRedirectingToOtp, setIsRedirectingToOtp] = useState<boolean>(false);
+  const [confirmedData, setConfirmedData] = useState<{
+    userId?: string;
+    email: string;
+    verificationToken?: string;
+    verificationUrl?: string;
+    role: string;
+    verified?: boolean;
+    isExistingUser?: boolean;
+    delivered?: boolean;
+    deliveryError?: string;
   } | null>(null);
 
-  const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0];
+  const [isVerifyingNow, setIsVerifyingNow] = useState(false);
+
+  // 6-digit OTP verification state
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [otpError, setOtpError] = useState('');
+  const [otpSuccess, setOtpSuccess] = useState('');
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpExpiry, setOtpExpiry] = useState(300);
+
+  // Phone normalization & live validation
+  const normalizePhone = (p: string) => {
+    let cleaned = p.replace(/[\s\-\(\)\.]/g, '');
+    if (cleaned.startsWith('+91')) cleaned = cleaned.slice(3);
+    else if (cleaned.startsWith('91') && cleaned.length === 12) cleaned = cleaned.slice(2);
+    else if (cleaned.startsWith('0') && cleaned.length === 11) cleaned = cleaned.slice(1);
+    return cleaned;
+  };
+  const isPhoneValid = /^[6-9]\d{9}$/.test(normalizePhone(phone));
+
+  // Prefill email if redirected from Login page
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const prefillReg = localStorage.getItem('sheks_lms_register_email');
+      if (prefillReg) {
+        setEmail(prefillReg);
+        localStorage.removeItem('sheks_lms_register_email');
+      }
+    }
+  }, []);
+
+  // Cooldown timer
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
+
+  // Expiry timer
+  useEffect(() => {
+    if (otpExpiry <= 0) return;
+    const timer = setInterval(() => {
+      setOtpExpiry((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpExpiry]);
+
+  // Password validation rules
+  const hasMinLength = password.length >= 8;
+  const hasUppercase = /[A-Z]/.test(password);
+  const hasLowercase = /[a-z]/.test(password);
+  const hasNumber = /[0-9]/.test(password);
+  const hasSpecial = /[^A-Za-z0-9]/.test(password);
+  const isPasswordValid = hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecial;
+  const isPasswordMatch = password.length > 0 && password === confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage('');
+
+    if (!isPasswordValid) {
+      setErrorMessage('Password must satisfy all security requirements (8+ characters, uppercase, lowercase, number, symbol).');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match. Please re-enter.');
+      return;
+    }
+
     setIsSubmitting(true);
 
-    try {
-      const reg = await addRegistration({
-        fullName,
-        email,
-        phone,
-        collegeOrCompany,
-        courseId: selectedCourse.id,
-        courseTitle: selectedCourse.title,
-        coursePrice: selectedCourse.price,
-        preferredBatch,
-        trainingMode,
-      });
+    const payload = {
+      firstName: firstName.trim(),
+      lastName: lastName.trim() || (role === 'LEARNER' ? 'Learner' : role === 'TRAINER' ? 'Instructor' : 'Admin'),
+      email: email.trim().toLowerCase(),
+      password,
+      confirmPassword,
+      phone: phone.trim() || '7022615394',
+      role,
+      organizationName: collegeOrCompany.trim() || (role === 'ORG_ADMIN' ? `${firstName}'s Enterprise` : "SHEK's Global Platform"),
+      teachingSpecialization: role === 'TRAINER' ? teachingSpecialization : undefined,
+      yearsOfExperience: role === 'TRAINER' ? Number(yearsOfExperience) || 5 : undefined,
+      portfolioUrl: role === 'TRAINER' ? portfolioUrl : undefined,
+      organizationSize: role === 'ORG_ADMIN' ? organizationSize : undefined,
+      industry: role === 'ORG_ADMIN' ? industry : undefined,
+    };
 
-      setConfirmedReg({
-        id: reg.id,
-        courseTitle: selectedCourse.title,
-        coursePrice: selectedCourse.price,
+    try {
+      const regRes = await registerUser(payload);
+      if (!regRes.success) {
+        const errorMsg = regRes.error?.message || regRes.message || 'Registration failed';
+        const isAlready =
+          regRes.error?.code === 'USER_ALREADY_EXISTS' ||
+          errorMsg.toLowerCase().includes('already registered') ||
+          errorMsg.toLowerCase().includes('registered already') ||
+          errorMsg.toLowerCase().includes('already');
+
+        if (isAlready) {
+          setExistingUserEmail(email.trim().toLowerCase());
+          setErrorMessage('This email is registered already, login using OTP.');
+        } else {
+          setExistingUserEmail(null);
+          setErrorMessage(errorMsg);
+        }
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Also record course interest registration if selected
+      const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0];
+      if (selectedCourse && role === 'LEARNER') {
+        try {
+          await addRegistration({
+            fullName: `${firstName} ${lastName}`.trim(),
+            email: email.trim(),
+            phone: phone.trim() || '7022615394',
+            collegeOrCompany: collegeOrCompany.trim(),
+            courseId: selectedCourse.id,
+            courseTitle: selectedCourse.title,
+            coursePrice: selectedCourse.price,
+            preferredBatch,
+            trainingMode,
+          });
+        } catch {}
+      }
+
+      setConfirmedData({
+        userId: regRes.data?.userId,
+        email: email.trim(),
+        verificationToken: regRes.data?.verificationToken,
+        verificationUrl: regRes.data?.verificationUrl,
+        role,
+        delivered: Boolean(regRes.data?.delivered),
+        deliveryError: regRes.data?.deliveryError,
       });
-    } catch (err) {
-      alert('Registration successful! Confirmation has been sent.');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Error occurred while contacting registration server.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleEnterPortal = () => {
-    loginWithEmail(email || 'student@shekslms.com');
-    setActiveNavTab('portal');
+  const handleLoginUsingOtp = async () => {
+    const targetEmail = existingUserEmail || email.trim();
+    if (!targetEmail) return;
+    setIsRedirectingToOtp(true);
+    setOtpError('');
+    setOtpSuccess('');
+    try {
+      await resendOtp(targetEmail, true);
+    } catch {}
+    setConfirmedData({
+      email: targetEmail,
+      role,
+      isExistingUser: true,
+    });
+    setOtpSuccess(`A fresh 6-digit verification code has been dispatched to ${targetEmail}.`);
+    setIsRedirectingToOtp(false);
+  };
+
+  const handleOtpDigitChange = (index: number, val: string) => {
+    if (val.length > 1) {
+      const clean = val.replace(/\D/g, '').slice(0, 6).split('');
+      if (clean.length > 0) {
+        const next = [...otpDigits];
+        clean.forEach((d, i) => {
+          if (i < 6) next[i] = d;
+        });
+        setOtpDigits(next);
+        const nextIdx = Math.min(clean.length, 5);
+        otpInputRefs.current[nextIdx]?.focus();
+      }
+      return;
+    }
+    const digit = val.replace(/\D/g, '').slice(-1);
+    const next = [...otpDigits];
+    next[index] = digit;
+    setOtpDigits(next);
+    if (digit && index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleVerifyOtpSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const code = otpDigits.join('');
+    if (code.length !== 6 || !confirmedData?.email) {
+      setOtpError('Please enter all 6 digits of the verification code.');
+      return;
+    }
+    setIsVerifyingOtp(true);
+    setOtpError('');
+    setOtpSuccess('');
+
+    try {
+      const res = await verifyOtp(confirmedData.email, code);
+      if (res.success) {
+        setOtpSuccess('Email verified successfully! Logging you in automatically...');
+        setConfirmedData((prev) => (prev ? { ...prev, verified: true } : null));
+
+        if (password) {
+          try {
+            await loginWithEmail(confirmedData.email, password);
+          } catch {}
+        }
+
+        // Navigate immediately to portal dashboard for the user's role
+        setTimeout(() => {
+          setActiveNavTab('portal');
+        }, 500);
+        return;
+      } else {
+        setOtpError(res.error?.message || 'Invalid or expired 6-digit OTP code.');
+      }
+    } catch {
+      setOtpError('Network error connecting to verification service.');
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  const handleResendOtpSubmit = async () => {
+    if (!confirmedData?.email || otpCooldown > 0) return;
+    setIsResendingOtp(true);
+    setOtpError('');
+
+    try {
+      const res = await resendOtp(confirmedData.email);
+      if (res.success) {
+        setOtpSuccess(
+          res.data?.delivered
+            ? 'A fresh 6-digit verification code has been delivered to your email.'
+            : 'A fresh 6-digit verification code has been dispatched to your email.'
+        );
+        setConfirmedData((prev) => (prev ? { ...prev, delivered: true, deliveryError: undefined } : null));
+        setOtpCooldown(60);
+        setOtpExpiry(300);
+        setOtpDigits(['', '', '', '', '', '']);
+        otpInputRefs.current[0]?.focus();
+      } else {
+        setOtpError(res.error?.message || 'Failed to resend code. Please wait.');
+      }
+    } catch {
+      setOtpError('Failed to connect to verification server.');
+    } finally {
+      setIsResendingOtp(false);
+    }
+  };
+
+  const handleQuickVerify = async () => {
+    if (!confirmedData?.verificationToken) return;
+    setIsVerifyingNow(true);
+    try {
+      const res = await verifyEmail(confirmedData.verificationToken);
+      if (res.success) {
+        setConfirmedData((prev) => (prev ? { ...prev, verified: true } : null));
+        if (password) {
+          try {
+            await loginWithEmail(confirmedData.email, password);
+          } catch {}
+        }
+        setTimeout(() => {
+          setActiveNavTab('portal');
+        }, 500);
+        return;
+      } else {
+        setErrorMessage(res.error?.message || 'Failed to verify token');
+      }
+    } catch {
+      setErrorMessage('Verification network error');
+    } finally {
+      setIsVerifyingNow(false);
+    }
+  };
+
+  const formatOtpSeconds = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
   return (
-    <div className="space-y-12 py-4">
+    <div className="space-y-10 py-4">
       {/* Hero Header */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 text-white p-8 sm:p-12 border border-slate-800 shadow-xl">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -87,122 +371,323 @@ export const RegistrationPage: React.FC = () => {
             </div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>{DEVELOPER_INFO.website} · Winter 2026 Batch Admissions (&lt; ₹800)</span>
+              <span>Multi-Role Registration &middot; Subsidized &lt; ₹800/Track</span>
             </div>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Register for Industrial Training & Guaranteed Capstone Batches
+            Create Your SHEK'sLMS Account
           </h1>
           <p className="mt-2 text-xs sm:text-sm text-amber-200/90 font-serif italic">
             "{DEVELOPER_INFO.motto}"
           </p>
           <p className="mt-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Industry-certified IT training, college value-added programs, real-world hands-on project labs, and dedicated placement interview mentorship with Shekanna H. All courses subsidized strictly below ₹800.
+            Register as a <strong>Learner</strong>, <strong>Trainer</strong>, or <strong>Organization Owner</strong>. Every registration creates a secure MongoDB record protected by bcrypt hashing and cryptographic token verification.
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Registration Form or Confirmation Receipt */}
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-xs p-6 sm:p-10">
-          {confirmedReg ? (
+        {/* Main Content: Form or Confirmation Card */}
+        <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 shadow-xs p-6 sm:p-10">
+          {confirmedData ? (
             <div className="space-y-6 text-center py-4 animate-in fade-in zoom-in-95">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-10 h-10" />
+              {confirmedData.isExistingUser ? (
+                <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-left flex items-start gap-3 shadow-xs">
+                  <CheckCircle2 className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="text-xs space-y-1">
+                    <p className="font-extrabold text-sm text-amber-950">
+                      🔑 This email is registered already, login using OTP.
+                    </p>
+                    <p className="text-amber-800">
+                      An active account for <strong>{confirmedData.email}</strong> is already registered. A six-digit OTP has been dispatched to your email. Enter it below to sign in instantly!
+                    </p>
+                  </div>
+                </div>
+              ) : confirmedData.delivered === false ? (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-left flex items-start gap-3 shadow-xs">
+                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="text-xs space-y-1">
+                    <p className="font-extrabold text-sm text-amber-950">
+                      ⚠️ Account Created &middot; Verification Email Delivery Notice
+                    </p>
+                    <p className="text-amber-900">
+                      Your account for <strong>{confirmedData.email}</strong> was saved in MongoDB. However, our email service reported: <em>{confirmedData.deliveryError || 'SMTP connection timeout or pending delivery'}</em>.
+                    </p>
+                    <p className="text-[11px] text-amber-800">
+                      Please click <strong>Resend 6-Digit OTP</strong> below to retry dispatching to your inbox.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-left flex items-start gap-3 shadow-xs">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  <div className="text-xs space-y-1">
+                    <p className="font-extrabold text-sm text-emerald-950">
+                      ✅ Registration Successful &middot; Verification Email Dispatched!
+                    </p>
+                    <p className="text-emerald-800">
+                      Your account has been securely created in MongoDB. A six-digit verification code has been dispatched to <strong>{confirmedData.email}</strong> via Gmail SMTP.
+                    </p>
+                    <p className="text-[11px] text-emerald-700">
+                      Please check your inbox (and spam/promotions folder). Enter your 6-digit code below to activate your account.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-600 border border-amber-500/30 mx-auto flex items-center justify-center shadow-md">
+                <KeyRound className="w-7 h-7" />
               </div>
 
               <div>
-                <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest">
-                  Registration Confirmed & Saved in Database
+                <span className="text-xs font-bold text-amber-600 uppercase tracking-widest">
+                  Step 2: Enter Verification Code
                 </span>
                 <h2 className="text-2xl font-black text-slate-900 mt-1">
-                  Welcome to SHEK'sLMS!
+                  Activate Your Account
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Your seat in the upcoming batch has been reserved.
+                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                  Enter the 6-digit code sent to <strong className="text-slate-900 font-mono">{confirmedData.email}</strong>.
                 </p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-3 text-xs">
-                <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-                  <span className="text-slate-500">Registration ID:</span>
-                  <span className="font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
-                    {confirmedReg.id}
-                  </span>
+              {otpError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 text-left flex items-start gap-2 animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{otpError}</span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Student Name:</span>
-                  <span className="font-semibold text-slate-900">{fullName}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Registered Email:</span>
-                  <span className="font-semibold text-slate-900">{email}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Selected Course:</span>
-                  <span className="font-semibold text-slate-900">{confirmedReg.courseTitle}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Subsidized Fee:</span>
-                  <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                    {confirmedReg.coursePrice} (Below ₹800)
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Batch Timing:</span>
-                  <span className="font-semibold text-slate-900">{preferredBatch}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Mode:</span>
-                  <span className="font-semibold text-slate-900">{trainingMode}</span>
-                </div>
-              </div>
+              )}
 
-              <div className="space-y-3 pt-2">
-                <button
-                  onClick={handleEnterPortal}
-                  className="w-full py-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
-                >
-                  <span>Sign In & Access My Learner Portal Now</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+              {otpSuccess && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 text-left flex items-start gap-2 animate-in fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{otpSuccess}</span>
+                </div>
+              )}
 
-                <button
-                  onClick={() => setConfirmedReg(null)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-                >
-                  Register Another Student or Course
-                </button>
-              </div>
+              {confirmedData.verified ? (
+                <div className="space-y-4 animate-in fade-in p-6 rounded-2xl bg-emerald-50 border border-emerald-200">
+                  <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
+                    <CheckCircle2 className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-emerald-950">Email Verified &amp; Account Activated!</h3>
+                    <p className="text-xs text-emerald-700 mt-1">
+                      Your identity has been authenticated in MongoDB. You may now sign in.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setActiveNavTab('portal')}
+                    className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <span>Enter LMS Dashboard Now</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleVerifyOtpSubmit} className="space-y-6 pt-2">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-slate-700">6-Digit Code</span>
+                      <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-amber-500" />
+                        Expires: <strong className="text-slate-700">{formatOtpSeconds(otpExpiry)}</strong>
+                      </span>
+                    </div>
+
+                    <div className="flex justify-center gap-2 sm:gap-3">
+                      {otpDigits.map((digit, idx) => (
+                        <input
+                          key={idx}
+                          ref={(el) => { otpInputRefs.current[idx] = el; }}
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={6}
+                          value={digit}
+                          onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                          className="w-11 h-13 sm:w-13 sm:h-14 text-center text-xl font-bold font-mono rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs transition-all"
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isVerifyingOtp || otpDigits.join('').length !== 6}
+                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs sm:text-sm shadow-md shadow-amber-500/20 transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    {isVerifyingOtp ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Verifying Code...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Verify &amp; Activate Account</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="pt-2 flex items-center justify-between text-xs border-t border-slate-100">
+                    <span className="text-slate-500">Didn't receive the email code?</span>
+                    <button
+                      type="button"
+                      disabled={isResendingOtp || otpCooldown > 0}
+                      onClick={handleResendOtpSubmit}
+                      className="font-bold text-amber-600 hover:text-amber-700 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className={`w-3.5 h-3.5 ${isResendingOtp ? 'animate-spin' : ''}`} />
+                      <span>{otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend Code'}</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+                    <button
+                      type="button"
+                      onClick={handleQuickVerify}
+                      disabled={isVerifyingNow}
+                      className="text-blue-600 hover:underline font-semibold cursor-pointer"
+                    >
+                      {isVerifyingNow ? 'Verifying with token...' : 'Or click here to activate via token'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNavTab('login')}
+                      className="text-slate-600 hover:text-slate-900 font-semibold cursor-pointer"
+                    >
+                      Return to Sign In
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-xl font-bold text-slate-900">Course Registration Form</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Fill in your details to secure batch access and real-time project lab credentials.
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Role Switcher */}
+              <div>
+                <label className="block text-xs font-bold text-slate-900 mb-2">
+                  Select Your Account Role <span className="text-rose-500">*</span>
+                </label>
+                <div className="grid grid-cols-3 gap-2 p-1.5 bg-slate-100 rounded-2xl">
+                  <button
+                    type="button"
+                    onClick={() => setRole('LEARNER')}
+                    className={`py-2.5 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 cursor-pointer ${
+                      role === 'LEARNER' ? 'bg-white text-blue-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <GraduationCap className="w-4 h-4 text-blue-600" />
+                    <span>Student / Learner</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRole('TRAINER')}
+                    className={`py-2.5 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 cursor-pointer ${
+                      role === 'TRAINER' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Briefcase className="w-4 h-4 text-emerald-600" />
+                    <span>Technical Trainer</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRole('ORG_ADMIN')}
+                    className={`py-2.5 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 cursor-pointer ${
+                      role === 'ORG_ADMIN' ? 'bg-white text-purple-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Building className="w-4 h-4 text-purple-600" />
+                    <span>Org Owner</span>
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1.5">
+                  {role === 'LEARNER' && 'Learners get personal study dashboards, quiz attempts, and course enrollment.'}
+                  {role === 'TRAINER' && 'Trainers receive Studio access to author courses, quizzes, and evaluate students.'}
+                  {role === 'ORG_ADMIN' && 'Org Admins manage multi-tenant staff rosters, cohorts, and seat licenses.'}
                 </p>
               </div>
 
-              {/* Student Details */}
+              {/* Error display */}
+              {existingUserEmail ? (
+                <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 space-y-3 animate-in fade-in shadow-xs">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-extrabold text-sm text-amber-950">
+                        This email is registered already, login using OTP.
+                      </p>
+                      <p className="text-xs text-amber-800 leading-relaxed">
+                        An active account with <strong>{existingUserEmail}</strong> already exists in SHEK'sLMS. You don't need to register again. You can sign in immediately using a 6-digit OTP code sent to your email.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:pl-8">
+                    <button
+                      type="button"
+                      onClick={handleLoginUsingOtp}
+                      disabled={isRedirectingToOtp}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs flex items-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                    >
+                      <KeyRound className="w-4 h-4 text-slate-950" />
+                      <span>{isRedirectingToOtp ? 'Sending OTP Code...' : 'Login Using OTP'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNavTab('login')}
+                      className="px-3.5 py-2.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold text-xs transition-all cursor-pointer"
+                    >
+                      Sign In with Password
+                    </button>
+                  </div>
+                </div>
+              ) : errorMessage ? (
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2.5 animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <p className="font-medium">{errorMessage}</p>
+                </div>
+              ) : null}
+
+              {/* Personal Info */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Full Name <span className="text-rose-500">*</span>
+                    First Name <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Ramesh Kumar"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      placeholder="e.g. Rahul"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Last Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="e.g. Sharma"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Email Address <span className="text-rose-500">*</span>
@@ -214,245 +699,259 @@ export const RegistrationPage: React.FC = () => {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ramesh@college.edu or gmail"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
+                      placeholder="name@example.com"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    WhatsApp / Phone Number <span className="text-rose-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Mobile Number (India +91) <span className="text-rose-500">*</span>
+                    </label>
+                    {phone.trim() && (
+                      <span className={`text-[10px] font-bold ${isPhoneValid ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        {isPhoneValid ? '✓ Valid Indian Mobile' : '10 digits (6-9 prefix)'}
+                      </span>
+                    )}
+                  </div>
                   <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Phone className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isPhoneValid ? 'text-emerald-600' : 'text-slate-400'}`} />
                     <input
                       type="tel"
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 9845123456"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    College / University / Company <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Building className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      required
-                      value={collegeOrCompany}
-                      onChange={(e) => setCollegeOrCompany(e.target.value)}
-                      placeholder="e.g. PES University, BMSCE, or Infosys"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
+                      className={`w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs text-slate-900 focus:outline-none focus:ring-2 transition-all ${
+                        !phone.trim()
+                          ? 'border-slate-200 focus:ring-blue-500'
+                          : isPhoneValid
+                          ? 'border-emerald-300 bg-emerald-50/20 focus:ring-emerald-500'
+                          : 'border-amber-300 bg-amber-50/20 focus:ring-amber-500'
+                      }`}
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Course Selection */}
+              {/* Organization or College */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Select Training Course (All Priced &lt; ₹800) <span className="text-rose-500">*</span>
+                  {role === 'LEARNER' ? 'College / University / Employer' : role === 'TRAINER' ? 'Current Institution / Enterprise' : 'Organization / Company Name'} <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
-                  <BookOpen className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <select
-                    value={selectedCourseId}
-                    onChange={(e) => setSelectedCourseId(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs bg-white"
-                  >
-                    {courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title} — {c.price} (Trainer: {c.trainer.name})
-                      </option>
-                    ))}
-                  </select>
+                  <Building className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    required
+                    value={collegeOrCompany}
+                    onChange={(e) => setCollegeOrCompany(e.target.value)}
+                    placeholder={
+                      role === 'LEARNER'
+                        ? 'e.g. BMS College of Engineering or Infosys'
+                        : role === 'TRAINER'
+                        ? 'e.g. CloudScale Learning Academy'
+                        : 'e.g. Acme Tech Solutions Pvt Ltd'
+                    }
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
                 </div>
               </div>
 
-              {/* Batch Timing & Mode */}
+              {/* Role-Specific Fields */}
+              {role === 'TRAINER' && (
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/70 space-y-3 animate-in fade-in text-xs">
+                  <p className="font-bold text-emerald-900">Trainer Credentials &amp; Verification</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Teaching Specialization</label>
+                      <input
+                        type="text"
+                        value={teachingSpecialization}
+                        onChange={(e) => setTeachingSpecialization(e.target.value)}
+                        placeholder="e.g. Cloud & DevOps"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Years of Industry Experience</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="40"
+                        value={yearsOfExperience}
+                        onChange={(e) => setYearsOfExperience(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Portfolio or LinkedIn URL</label>
+                    <input
+                      type="url"
+                      value={portfolioUrl}
+                      onChange={(e) => setPortfolioUrl(e.target.value)}
+                      placeholder="https://linkedin.com/in/username"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {role === 'ORG_ADMIN' && (
+                <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200/70 space-y-3 animate-in fade-in text-xs">
+                  <p className="font-bold text-purple-900">Organization Tenant Configuration</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Organization Size</label>
+                      <select
+                        value={organizationSize}
+                        onChange={(e) => setOrganizationSize(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      >
+                        <option value="1-50">1 - 50 Employees</option>
+                        <option value="50-250">50 - 250 Employees</option>
+                        <option value="250-1000">250 - 1,000 Employees</option>
+                        <option value="1000+">1,000+ Enterprise Scale</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Industry Domain</label>
+                      <input
+                        type="text"
+                        value={industry}
+                        onChange={(e) => setIndustry(e.target.value)}
+                        placeholder="e.g. Financial Services, Healthcare"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Password Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Preferred Batch Timing
+                    Password <span className="text-rose-500">*</span>
                   </label>
-                  <select
-                    value={preferredBatch}
-                    onChange={(e) => setPreferredBatch(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs bg-white"
-                  >
-                    <option value="Weekday Evening (7:30 PM - 9:00 PM IST)">
-                      Weekday Evening (7:30 PM - 9:00 PM IST)
-                    </option>
-                    <option value="Weekday Morning (7:00 AM - 8:30 AM IST)">
-                      Weekday Morning (7:00 AM - 8:30 AM IST)
-                    </option>
-                    <option value="Weekend Fast-Track (10:00 AM - 1:00 PM IST)">
-                      Weekend Fast-Track (Sat &amp; Sun 10:00 AM - 1:00 PM IST)
-                    </option>
-                  </select>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Minimum 8 characters"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mode of Training
+                    Confirm Password <span className="text-rose-500">*</span>
                   </label>
-                  <select
-                    value={trainingMode}
-                    onChange={(e) => setTrainingMode(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs bg-white"
-                  >
-                    <option value="Live Interactive Online">Live Interactive Online (Zoom / Meet)</option>
-                    <option value="Campus Value-Added Hybrid">Campus Value-Added Hybrid</option>
-                    <option value="Self-Paced with 1-on-1 Mentor Defense">Self-Paced with Mentor Defense</option>
-                  </select>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter password"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Experience level */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Learner Background
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
-                    'College Student (Pre-Final/Final Year)',
-                    'Fresher Looking for IT Placement',
-                    'Working Professional Upskilling',
-                    'Corporate Sponsored Employee',
-                  ].map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => setExperienceLevel(lvl)}
-                      className={`p-2.5 rounded-xl border text-left text-[11px] font-medium transition-all ${
-                        experienceLevel === lvl
-                          ? 'border-blue-600 bg-blue-50/70 text-blue-900 font-bold'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {lvl}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Course Snapshot Summary */}
-              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-blue-900">Enrolling Course:</span>
-                  <span className="text-xs font-black text-blue-700 bg-white px-2.5 py-0.5 rounded-md border border-blue-200">
-                    {selectedCourse.price}
+              {/* Password Requirements Checklist */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                <p className="font-bold text-slate-700 text-[11px]">Password Security Requirements:</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
+                  <span className={`flex items-center gap-1 ${hasMinLength ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                    <Check className="w-3 h-3" /> 8+ Characters
                   </span>
-                </div>
-                <p className="text-xs text-slate-700 font-semibold">{selectedCourse.title}</p>
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                    Starts: {selectedCourse.batchStartDate}
+                  <span className={`flex items-center gap-1 ${hasUppercase ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                    <Check className="w-3 h-3" /> Uppercase Letter
                   </span>
-                  <span className="flex items-center gap-1">
-                    <User className="w-3.5 h-3.5 text-blue-600" />
-                    Lead: {selectedCourse.trainer.name} ({selectedCourse.trainer.experience})
+                  <span className={`flex items-center gap-1 ${hasLowercase ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                    <Check className="w-3 h-3" /> Lowercase Letter
+                  </span>
+                  <span className={`flex items-center gap-1 ${hasNumber ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                    <Check className="w-3 h-3" /> Number (0-9)
+                  </span>
+                  <span className={`flex items-center gap-1 ${hasSpecial ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                    <Check className="w-3 h-3" /> Special Symbol (!@#$)
+                  </span>
+                  <span className={`flex items-center gap-1 ${isPasswordMatch ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                    <Check className="w-3 h-3" /> Passwords Match
                   </span>
                 </div>
               </div>
 
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isSubmitting || !isPasswordValid || !isPasswordMatch}
+                className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <span>Registering &amp; Reserving Seat...</span>
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Registering Account in MongoDB...</span>
+                  </>
                 ) : (
                   <>
-                    <span>Confirm Registration &amp; Reserve Seat</span>
+                    <span>Create Account &amp; Generate Verification Token</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
+
+              <div className="text-center text-xs text-slate-500">
+                <span>Already have a verified account? </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveNavTab('login')}
+                  className="text-blue-600 font-bold hover:underline cursor-pointer"
+                >
+                  Sign In →
+                </button>
+              </div>
             </form>
           )}
         </div>
 
-        {/* Right Column: Platform Pillars & Value Add Highlights */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Developer / Leadership Contact Card */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <span className="text-[11px] font-bold text-blue-600 uppercase tracking-widest">
-              Direct Academic &amp; Batch Admissions Help
+        {/* Right Column: Platform Features & Guarantee */}
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white p-6 rounded-3xl border border-slate-800 shadow-md space-y-4">
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">
+              Founder Commitment
             </span>
-            <div className="flex items-center gap-3.5">
-              <img
-                src={DEVELOPER_INFO.avatarUrl}
-                alt={DEVELOPER_INFO.name}
-                className="w-14 h-14 rounded-2xl object-cover ring-2 ring-blue-100"
-              />
-              <div>
-                <h4 className="font-bold text-slate-900 text-sm">{DEVELOPER_INFO.name}</h4>
-                <p className="text-xs text-blue-600 font-medium">{DEVELOPER_INFO.title}</p>
-                <p className="text-[11px] text-slate-500">{DEVELOPER_INFO.location}</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Have questions regarding course curriculum, college batch tie-ups, or syllabus matching? Call or WhatsApp directly:
+            <h3 className="text-lg font-bold leading-tight">All Tracks Subsidized strictly Below ₹800</h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Industrial capstones, operating systems, full-stack microservices, and DSA placement bootcamps made affordable for every student and college in India.
             </p>
-
-            <a
-              href={`tel:${DEVELOPER_INFO.phone}`}
-              className="flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors"
-            >
-              <Phone className="w-4 h-4 text-emerald-400" />
-              <span>Call Developer: {DEVELOPER_INFO.phone}</span>
-            </a>
-          </div>
-
-          {/* SHEK'sLMS Platform Pillars */}
-          <div className="bg-slate-900 text-white rounded-3xl p-6 border border-slate-800 space-y-4 shadow-sm">
-            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">
-              Industry Credentials &amp; Services
-            </span>
-            <h3 className="text-base font-bold text-white">Why Learn with SHEK'sLMS?</h3>
-
-            <div className="space-y-3 text-xs text-slate-300">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-white">College Value-Added Training Programs</p>
-                  <p className="text-[11px] text-slate-400">Curriculums mapped to semester exams and immediate campus placement readiness.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5">
-                <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-white">100% Hands-on Industrial Projects</p>
-                  <p className="text-[11px] text-slate-400">Production codebases on GitHub with CI/CD and line-by-line mentor reviews.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5">
-                <Clock className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-white">Mock Technical Interviews &amp; Placement</p>
-                  <p className="text-[11px] text-slate-400">1-on-1 viva evaluations with senior tech architects prior to certificate issuance.</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-              <span>94.8% Placement Record</span>
-              <span>18,500+ Alumni</span>
+            <div className="pt-3 border-t border-slate-800 text-xs space-y-2 text-slate-300">
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>MongoDB production persistence</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Bcrypt hash password encryption</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>24-Hour SHA-256 token verification</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Strict multi-role access control</span>
+              </p>
             </div>
           </div>
         </div>

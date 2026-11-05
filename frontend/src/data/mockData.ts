@@ -16,11 +16,10 @@ import type {
 
 export const DEVELOPER_INFO = {
   name: 'Shekanna H',
-  gender: 'Male',
   phone: '7022615394',
-  email: 'shekanna@shekslms.com',
-  website: "www.shek'slms.com",
-  webUrl: "https://www.shekslms.com",
+  email: 'shekannah2003@gmail.com',
+  website: 'www.shekslms.com',
+  webUrl: 'https://www.shekslms.com',
   logoUrl: '/assets/sheks-logo.jpg',
   motto: 'SOPHISTICATED. STRONG. YOU. — BE THE BEST VERSION OF YOU',
   title: 'Founder & Lead Architect',
@@ -31,13 +30,13 @@ export const DEVELOPER_INFO = {
 export const DEMO_USERS: Record<string, User> = {
   SUPER_ADMIN: {
     id: 'user-shekanna',
-    email: 'shekanna@shekslms.com',
+    email: 'shekannah2003@gmail.com',
     firstName: 'Shekanna',
     lastName: 'H',
     phone: '7022615394',
     role: 'SUPER_ADMIN',
     avatarUrl: '/assets/developer-shekanna.jpg',
-    organizationName: 'SHEK\'s Global Platform HQ',
+    organizationName: "SHEK's Global Platform HQ",
   },
   ORG_ADMIN: {
     id: 'user-orgadmin',
@@ -66,8 +65,8 @@ export const DEMO_USERS: Record<string, User> = {
     branch: 'Bengaluru HQ',
   },
   LEARNER: {
-    id: 'user-hhusenappa',
-    email: 'hhusenappa112@gmail.com',
+    id: 'user-shekanna-learner',
+    email: 'shekannah2003@gmail.com',
     firstName: 'Shekanna',
     lastName: 'H',
     phone: '7022615394',
@@ -77,9 +76,9 @@ export const DEMO_USERS: Record<string, User> = {
     department: 'Core Software Architecture',
     branch: 'Bengaluru Campus',
   },
-  HHUSENAPPA: {
-    id: 'user-hhusenappa',
-    email: 'hhusenappa112@gmail.com',
+  SHEKANNA: {
+    id: 'user-shekanna-learner',
+    email: 'shekannah2003@gmail.com',
     firstName: 'Shekanna',
     lastName: 'H',
     phone: '7022615394',
@@ -1545,32 +1544,10 @@ export const INITIAL_ENROLLMENTS: Enrollment[] = [
 export const INITIAL_ENROLLMENT: Enrollment = INITIAL_ENROLLMENTS[0];
 
 export const INITIAL_GAMIFICATION: GamificationProfile = {
-  points: 650,
-  level: 3,
-  currentStreak: 7,
-  badges: [
-    {
-      id: 'badge-01',
-      name: 'Cyber Shield',
-      description: 'Completed threat hygiene & compliance check',
-      icon: 'ShieldCheck',
-      awardedAt: '2026-10-24',
-    },
-    {
-      id: 'badge-02',
-      name: 'Fast Learner',
-      description: 'Completed 3 lessons in a single 24-hour streak',
-      icon: 'Zap',
-      awardedAt: '2026-10-28',
-    },
-    {
-      id: 'badge-03',
-      name: '7-Day Master',
-      description: 'Maintained continuous 7-day study consistency',
-      icon: 'Flame',
-      awardedAt: '2026-10-31',
-    },
-  ],
+  points: 0,
+  level: 1,
+  currentStreak: 0,
+  badges: [],
 };
 
 export const INITIAL_INTERVIEWS: InterviewSchedule[] = [

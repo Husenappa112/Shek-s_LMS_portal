@@ -40,7 +40,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               SHEK's<span className="text-amber-600">LMS</span>
             </span>
             <p className="text-[11px] font-bold text-amber-700 tracking-widest uppercase">
-              www.shek'slms.com
+              www.shekslms.com
             </p>
             <p className="text-[10px] text-slate-500 font-serif italic">
               "SOPHISTICATED. STRONG. YOU. — BE THE BEST VERSION OF YOU"
@@ -94,7 +94,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
             </div>
             <div className="flex items-center gap-1.5 text-emerald-700 font-semibold mt-2 sm:mt-0">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Verified at www.shek'slms.com</span>
+              <span>Verified at www.shekslms.com</span>
             </div>
           </div>
         </div>

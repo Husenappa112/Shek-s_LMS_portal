@@ -57,7 +57,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({ stats, onNav
             </div>
             <p className="text-3xl font-black text-slate-900 mt-2">{stats.totalStudents}</p>
             <div className="flex items-center gap-1.5 mt-2 text-[11px] text-indigo-600 font-semibold">
-              <span>Primary: hhusenappa112@gmail.com</span>
+              <span>Primary: shekannah2003@gmail.com</span>
             </div>
           </div>
 
@@ -398,17 +398,17 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({ stats, onNav
           <div className="space-y-3">
             {(stats.recentUsers || [
               {
-                id: 'user-hhusenappa',
+                id: 'user-shekanna-learner',
                 name: 'Shekanna H',
-                email: 'hhusenappa112@gmail.com',
+                email: 'shekannah2003@gmail.com',
                 role: 'LEARNER',
                 organization: "SHEK's Global Platform",
                 createdAt: new Date().toISOString(),
               },
               {
-                id: 'user-shekanna',
+                id: 'user-shekanna-admin',
                 name: 'Shekanna H',
-                email: 'shekanna@shekslms.com',
+                email: 'shekannah2003@gmail.com',
                 role: 'SUPER_ADMIN',
                 organization: "SHEK's Global Platform HQ",
                 createdAt: new Date().toISOString(),

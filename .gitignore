@@ -1,5 +1,6 @@
-# Node modules
+# Node modules & Package Manager caches
 node_modules/
+.pnpm-store/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -8,13 +9,41 @@ pnpm-debug.log*
 # Build outputs
 dist/
 build/
-*.local
+out/
+.next/
 
-# Environment variables
+# Environment and sensitive credential files
 .env
-.env*.local
+.env.*
+!.env.production.example
+!.env.example
+*.env
+backend/.env
+backend/.env.txt
 
-# Editor directories
+# Database and persistent storage mounts
+dev.db
+*.db
+*.sqlite
+data/
+backend/backend/
+*.backup.json
+*.backup-*
+mongodb_store.*.backup.json
+
+# Archive deliverables
+*.zip
+*.tar.gz
+*.tgz
+
+# SSL / TLS certificates and keys
+*.pem
+*.key
+*.crt
+certbot_certs/
+certbot_challenge/
+
+# Editor directories and system files
 .vscode/
 .idea/
 *.suo
@@ -22,7 +51,9 @@ build/
 *.njsproj
 *.sln
 *.sw?
-
-# OS metadata
 .DS_Store
 Thumbs.db
+
+# Logs
+logs/
+*.log
