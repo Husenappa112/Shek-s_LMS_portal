@@ -25,7 +25,8 @@ backend/.env.txt
 dev.db
 *.db
 *.sqlite
-data/
+/data/
+!frontend/src/data/
 backend/backend/
 *.backup.json
 *.backup-*
