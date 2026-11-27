@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
-import { API_BASE_URL } from '../../services/api';
-import type { Certificate, ScheduledExam, InterviewSchedule } from '../../types';
+import { API_BASE_URL, api } from '../../services/api';
+import type { Certificate, ScheduledExam, InterviewSchedule, Enrollment } from '../../types';
 import { CertificateModal } from '../../components/CertificateModal';
 import { ExamPortalModal } from '../../components/ExamPortalModal';
 import { MockInterviewModal } from '../../components/MockInterviewModal';
@@ -48,6 +48,8 @@ export const LearnerDashboard: React.FC = () => {
     setPortalSubTab,
     currentUser,
     enrollments,
+    setEnrollments,
+    syncUserEnrollments,
     courses,
     projectSubmissions,
     enrollInCourse,
@@ -181,6 +183,46 @@ export const LearnerDashboard: React.FC = () => {
           if (json.data.certificates && Array.isArray(json.data.certificates)) {
             setAllCertificates(json.data.certificates);
           }
+          if (Array.isArray(json.data.enrollments) && json.data.enrollments.length > 0) {
+            const mapped: Enrollment[] = json.data.enrollments.map((dbEnr: any) => {
+              const matchedCourse = courses.find((c) => c.id === dbEnr.courseId) || dbEnr.course || {
+                id: dbEnr.courseId,
+                title: dbEnr.courseTitle || dbEnr.courseId,
+                category: 'Engineering & Technology',
+                level: 'Intermediate',
+                durationMinutes: 120,
+                price: '₹599 (Subsidized)',
+                instructor: 'Shekanna H',
+                description: dbEnr.courseTitle || 'Industrial training program',
+                thumbnailUrl: '/assets/sheks-logo.jpg',
+                modules: [],
+              };
+              return {
+                id: dbEnr.id || `enr-${dbEnr.courseId}`,
+                courseId: dbEnr.courseId,
+                course: matchedCourse,
+                progress: dbEnr.progress ?? 0,
+                status: dbEnr.status || (dbEnr.progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'),
+                completedLessons: dbEnr.completedLessons || [],
+                lastAccessedLessonId: dbEnr.completedLessons?.[0],
+              };
+            });
+            setEnrollments((prev) => {
+              const merged = [...mapped];
+              prev.forEach((p) => {
+                const idx = merged.findIndex((m) => m.courseId === p.courseId);
+                if (idx >= 0 && (p.progress || 0) > (merged[idx].progress || 0)) {
+                  merged[idx] = p;
+                } else if (idx < 0) {
+                  merged.push(p);
+                }
+              });
+              try {
+                localStorage.setItem(`sheks_lms_enrollments_${email.toLowerCase().trim()}`, JSON.stringify(merged));
+              } catch {}
+              return merged;
+            });
+          }
         }
       }
     } catch (err: any) {
@@ -313,13 +355,132 @@ export const LearnerDashboard: React.FC = () => {
     return matchesSearch && matchesCat;
   });
 
+  // ─── Razorpay Payment Handler ──────────────────────────────────────────────
+  function parsePriceValue(raw: string | undefined): number {
+    if (!raw) return 0;
+    const stripped = String(raw).replace(/[^\d.]/g, '').trim();
+    if (!stripped) return 0;
+    return parseFloat(stripped) || 0;
+  }
+
+  function loadRazorpayScript(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if ((window as any).Razorpay) { resolve(); return; }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('Failed to load Razorpay checkout script'));
+      document.body.appendChild(script);
+    });
+  }
+
+  async function handleEnrollClick(courseId: string, courseTitle: string, coursePrice?: string) {
+    const isFree = parsePriceValue(coursePrice) <= 0;
+
+    if (isFree) {
+      await enrollInCourse(courseId);
+      return;
+    }
+
+    try {
+      const orderRes = await api.payments.createOrder(courseId);
+      const orderData = orderRes.data as any;
+
+      if (orderData?.isFree || orderData?.alreadyPaid) {
+        await enrollInCourse(courseId);
+        return;
+      }
+
+      await loadRazorpayScript();
+
+      const { orderId, amount, currency, keyId } = orderData;
+
+      const rzp = new (window as any).Razorpay({
+        key: keyId,
+        amount,
+        currency,
+        order_id: orderId,
+        name: "SHEK's LMS",
+        description: courseTitle,
+        prefill: { email: currentUser?.email || '' },
+        theme: { color: '#2563EB' },
+        handler: async function (response: any) {
+          try {
+            const verifyRes = await api.payments.verify({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              courseId,
+            });
+            if ((verifyRes.data as any)?.success) {
+              await enrollInCourse(courseId);
+              alert(`Payment successful! You are now enrolled in "${courseTitle}".`);
+            } else {
+              alert('Payment verification failed. Please contact support.');
+            }
+          } catch (verifyErr: any) {
+            console.error('[Razorpay] Verify error:', verifyErr);
+            alert('Payment verification error. Please contact support with your payment ID: ' + response.razorpay_payment_id);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            console.log('[Razorpay] Payment modal closed by user');
+          },
+        },
+      });
+      rzp.open();
+    } catch (err: any) {
+      console.error('[Razorpay] Create order error:', err);
+      const errMsg = (err as any)?.response?.data?.error?.message || err?.message || 'Failed to initiate payment';
+      if (errMsg.includes('not configured') || errMsg.includes('PAYMENT_NOT_CONFIGURED')) {
+        alert("Payment gateway is not yet configured. Please contact SHEK's LMS to enroll manually.");
+      } else {
+        alert('Could not initiate payment: ' + errMsg);
+      }
+    }
+  }
+  // ──────────────────────────────────────────────────────────────────────────
+
+  const displayEnrollments: Enrollment[] = useMemo(() => {
+    if (enrollments && enrollments.length > 0) {
+      return enrollments;
+    }
+    if (liveData?.enrollments && Array.isArray(liveData.enrollments) && liveData.enrollments.length > 0) {
+      return liveData.enrollments.map((dbEnr: any) => {
+        const matchedCourse = courses.find((c) => c.id === dbEnr.courseId) || dbEnr.course || {
+          id: dbEnr.courseId,
+          title: dbEnr.courseTitle || dbEnr.courseId,
+          category: 'Engineering & Technology',
+          level: 'Intermediate',
+          durationMinutes: 120,
+          price: '₹599 (Subsidized)',
+          instructor: 'Shekanna H',
+          description: dbEnr.courseTitle || 'Industrial training program',
+          thumbnailUrl: '/assets/sheks-logo.jpg',
+          modules: [],
+        };
+        return {
+          id: dbEnr.id || `enr-${dbEnr.courseId}`,
+          courseId: dbEnr.courseId,
+          course: matchedCourse,
+          progress: dbEnr.progress ?? 0,
+          status: dbEnr.status || (dbEnr.progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'),
+          completedLessons: dbEnr.completedLessons || [],
+          lastAccessedLessonId: dbEnr.completedLessons?.[0],
+        };
+      });
+    }
+    return [];
+  }, [enrollments, liveData?.enrollments, courses]);
+
   const categories = ['ALL', ...Array.from(new Set(courses.map((c) => c.category)))];
 
-  const enrolledCourseIds = new Set(enrollments.map((e) => e.courseId));
+  const enrolledCourseIds = new Set(displayEnrollments.map((e) => e.courseId));
   const availableCourses = courses.filter((c) => !enrolledCourseIds.has(c.id));
   const recommendedCourses = courses.filter((c) => !enrolledCourseIds.has(c.id)).slice(0, 3);
 
-  const primaryEnrollment = enrollments[0];
+  const primaryEnrollment = displayEnrollments[0];
 
   const effectiveStudent = liveData?.student || currentUser;
   const studentDisplayName = effectiveStudent
@@ -328,9 +489,9 @@ export const LearnerDashboard: React.FC = () => {
   const studentOrgName = effectiveStudent?.organizationName || "SHEK's Global Platform";
 
   const perf = liveData?.performance || {
-    totalEnrolled: enrollments.length,
-    inProgress: enrollments.filter((e) => e.status === 'IN_PROGRESS' || (e.progress > 0 && e.progress < 100)).length,
-    completed: enrollments.filter((e) => e.status === 'COMPLETED' || e.progress >= 100).length,
+    totalEnrolled: displayEnrollments.length,
+    inProgress: displayEnrollments.filter((e) => e.status === 'IN_PROGRESS' || (e.progress > 0 && e.progress < 100)).length,
+    completed: displayEnrollments.filter((e) => e.status === 'COMPLETED' || e.progress >= 100).length,
     averageQuizScore: 0,
     totalQuizzesAttempted: 0,
     quizPassPercentage: 0,
@@ -552,7 +713,7 @@ export const LearnerDashboard: React.FC = () => {
           }`}
         >
           <BookOpen className="w-4 h-4" />
-          <span>Enrolled Courses & Syllabus ({enrollments.length})</span>
+          <span>Enrolled Courses & Syllabus ({displayEnrollments.length})</span>
         </button>
 
         <button
@@ -1124,7 +1285,7 @@ export const LearnerDashboard: React.FC = () => {
             </div>
           </div>
 
-          {enrollments.length === 0 ? (
+          {displayEnrollments.length === 0 ? (
             <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center max-w-2xl mx-auto space-y-4 shadow-sm">
               <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto">
                 <BookOpen className="w-8 h-8" />
@@ -1147,7 +1308,7 @@ export const LearnerDashboard: React.FC = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {enrollments.map((enr) => {
+              {displayEnrollments.map((enr) => {
                 const course = enr.course;
                 const totalMods = course.modules.length;
                 const completedLessonsSet = new Set(enr.completedLessons);
@@ -1449,10 +1610,10 @@ export const LearnerDashboard: React.FC = () => {
                       </span>
                       <button
                         type="button"
-                        onClick={() => enrollInCourse(c.id)}
+                        onClick={() => handleEnrollClick(c.id, c.title, c.price)}
                         className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-xs transition-colors"
                       >
-                        Enroll Now
+                        {parsePriceValue(c.price) > 0 ? `Pay ${c.price || ""} &amp; Enroll` : "Enroll Now"}
                       </button>
                     </div>
                   </div>
@@ -2359,7 +2520,7 @@ export const LearnerDashboard: React.FC = () => {
           {/* Course Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-4">
             {filteredCourses.map((c) => {
-              const isEnrolled = enrollments.some((e) => e.courseId === c.id);
+              const isEnrolled = displayEnrollments.some((e) => e.courseId === c.id);
 
               return (
                 <div
@@ -2412,10 +2573,10 @@ export const LearnerDashboard: React.FC = () => {
                       </button>
                     ) : (
                       <button
-                        onClick={() => enrollInCourse(c.id)}
+                        onClick={() => handleEnrollClick(c.id, c.title, c.price)}
                         className="w-full py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition-colors"
                       >
-                        Enroll in Course ({c.price || '₹599'})
+                        {parsePriceValue(c.price) > 0 ? `Pay ${c.price || ""} &amp; Enroll` : "Enroll Now"}
                       </button>
                     )}
                   </div>

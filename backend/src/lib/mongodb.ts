@@ -105,6 +105,37 @@ export interface IContactInquiryDocument extends Document {
   messageId?: string;
 }
 
+export interface ICourseRegistrationDocument extends Document {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  collegeOrCompany: string;
+  courseId: string;
+  courseTitle: string;
+  coursePrice: string;
+  preferredBatch: string;
+  trainingMode: string;
+  registeredAt: Date | string;
+  status: 'CONFIRMED' | 'PENDING_APPROVAL';
+}
+
+export interface IPaymentDocument extends Document {
+  id: string;
+  razorpayOrderId: string;
+  razorpayPaymentId?: string;
+  razorpaySignature?: string;
+  userId: string;
+  userEmail: string;
+  courseId: string;
+  courseTitle: string;
+  amountPaise: number;
+  currency: string;
+  status: 'PENDING' | 'PAID' | 'FAILED';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 // --- Lazy-loaded Mongoose Models ---
 export let UserModel: Model<IUserDocument> | any = null;
 export let CourseModel: Model<ICourseDocument> | any = null;
@@ -112,6 +143,8 @@ export let EnrollmentModel: Model<IEnrollmentDocument> | any = null;
 export let QuizResultModel: Model<IQuizResultDocument> | any = null;
 export let AuditLogModel: Model<IAuditLogDocument> | any = null;
 export let ContactInquiryModel: Model<IContactInquiryDocument> | any = null;
+export let CourseRegistrationModel: Model<ICourseRegistrationDocument> | any = null;
+export let PaymentModel: Model<IPaymentDocument> | any = null;
 
 function initMongooseModels(mg: any) {
   if (UserModel) return;
@@ -249,12 +282,45 @@ function initMongooseModels(mg: any) {
     messageId: { type: String },
   });
 
+  const CourseRegistrationSchema = new Schema({
+    id: { type: String, required: true, unique: true },
+    fullName: { type: String, required: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    phone: { type: String, required: true },
+    collegeOrCompany: { type: String, default: 'Independent Learner' },
+    courseId: { type: String, required: true },
+    courseTitle: { type: String, required: true },
+    coursePrice: { type: String, default: '₹699' },
+    preferredBatch: { type: String, default: 'Weekday Evening (7:30 PM - 9:00 PM)' },
+    trainingMode: { type: String, default: 'Live Interactive Online' },
+    registeredAt: { type: Date, default: Date.now },
+    status: { type: String, enum: ['CONFIRMED', 'PENDING_APPROVAL'], default: 'CONFIRMED' },
+  });
+
   UserModel = mg.models.User || mg.model('User', UserSchema, 'users');
   CourseModel = mg.models.Course || mg.model('Course', CourseSchema, 'courses');
   EnrollmentModel = mg.models.Enrollment || mg.model('Enrollment', EnrollmentSchema, 'enrollments');
   QuizResultModel = mg.models.QuizResult || mg.model('QuizResult', QuizResultSchema, 'quizresults');
   AuditLogModel = mg.models.AuditLog || mg.model('AuditLog', AuditLogSchema, 'auditlogs');
   ContactInquiryModel = mg.models.ContactInquiry || mg.model('ContactInquiry', ContactInquirySchema, 'contactinquiries');
+  CourseRegistrationModel = mg.models.CourseRegistration || mg.model('CourseRegistration', CourseRegistrationSchema, 'courseregistrations');
+
+  const PaymentSchema = new Schema({
+    id: { type: String, required: true, unique: true },
+    razorpayOrderId: { type: String, required: true, unique: true },
+    razorpayPaymentId: { type: String },
+    razorpaySignature: { type: String },
+    userId: { type: String, required: true },
+    userEmail: { type: String, required: true, lowercase: true, trim: true },
+    courseId: { type: String, required: true },
+    courseTitle: { type: String, required: true },
+    amountPaise: { type: Number, required: true },
+    currency: { type: String, default: 'INR' },
+    status: { type: String, enum: ['PENDING', 'PAID', 'FAILED'], default: 'PENDING' },
+    createdAt: { type: Date, default: Date.now },
+    updatedAt: { type: Date, default: Date.now },
+  });
+  PaymentModel = mg.models.Payment || mg.model('Payment', PaymentSchema, 'payments');
 }
 
 // --- Dual-Engine Persistence Manager (MongoDB + Resilient Local Store) ---
@@ -272,6 +338,8 @@ interface MemoryStore {
   quizResults: Record<string, any[]>;
   auditLogs: any[];
   contactInquiries?: Record<string, any>;
+  courseRegistrations?: Record<string, any>;
+  payments?: Record<string, any>;
 }
 
 const memoryStore: MemoryStore = {
@@ -281,6 +349,8 @@ const memoryStore: MemoryStore = {
   quizResults: {},
   auditLogs: [],
   contactInquiries: {},
+  courseRegistrations: {},
+  payments: {},
 };
 
 // Load existing disk backup if present from all potential locations
@@ -327,6 +397,7 @@ function loadDiskBackup() {
         }
         if (data.quizResults) Object.assign(memoryStore.quizResults, data.quizResults);
         if (data.contactInquiries) Object.assign(memoryStore.contactInquiries!, data.contactInquiries);
+        if (data.courseRegistrations) Object.assign(memoryStore.courseRegistrations!, data.courseRegistrations);
         if (data.auditLogs && Array.isArray(data.auditLogs) && data.auditLogs.length > memoryStore.auditLogs.length) {
           memoryStore.auditLogs = data.auditLogs;
         }
@@ -398,6 +469,9 @@ export async function connectMongoDB(): Promise<boolean> {
     if (!serverActive) {
       isMongoConnected = false;
       console.log(`[SHEK'sLMS MongoDB] Standalone MongoDB daemon is not actively running at ${host}:${port}.`);
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error(`[CRITICAL DATABASE ERROR] Standalone MongoDB daemon is not actively running at ${host}:${port} in production.`);
+      }
       console.log(`[SHEK'sLMS MongoDB] Active Engine: Resilient Local Persistent Storage (data/mongodb_store.json).`);
       console.log(`[SHEK'sLMS MongoDB] Notice: MongoDB offline. Serving platform via JSON fallback store.`);
       return false;
@@ -422,6 +496,11 @@ export async function connectMongoDB(): Promise<boolean> {
   } catch (err: any) {
     isMongoConnected = false;
     console.warn(`[SHEK'sLMS MongoDB] Connection failed to ${sanitizedUri}: ${err?.message || err}`);
+    if (process.env.NODE_ENV === 'production') {
+      console.error("[CRITICAL DATABASE ERROR] Failed to connect to MongoDB in PRODUCTION environment.");
+      console.error("[CRITICAL DATABASE ERROR] Running in JSON fallback mode is strictly prohibited in production because container storage is ephemeral.");
+      throw new Error(`Production MongoDB connection failed: ${err?.message || err}`);
+    }
     console.log("[SHEK'sLMS MongoDB] Active Engine: Resilient Local Persistent Storage (data/mongodb_store.json).");
     console.log("[SHEK'sLMS MongoDB] Notice: Running in JSON fallback mode. MongoDB is NOT active.");
     return false;
@@ -894,6 +973,58 @@ export async function seedDefaultData() {
       await saveCourse(c);
     }
   }
+
+  // Pre-seed demo course registrations if empty
+  if (!memoryStore.courseRegistrations || Object.keys(memoryStore.courseRegistrations).length === 0) {
+    const demoRegistrations = [
+      {
+        id: 'REG-2026-101',
+        fullName: 'Rohan Deshmukh',
+        email: 'rohan.d@pes.edu',
+        phone: '9845198451',
+        collegeOrCompany: 'PES University, Bengaluru',
+        courseId: 'course-aws-devops',
+        courseTitle: 'AWS Certified Cloud Solutions Architect & DevOps',
+        coursePrice: '₹699',
+        preferredBatch: 'Weekday Evening (7:30 PM - 9:00 PM)',
+        trainingMode: 'Live Interactive Online',
+        registeredAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+        status: 'CONFIRMED',
+      },
+      {
+        id: 'REG-2026-102',
+        fullName: 'Pooja Hegde',
+        email: 'pooja.hegde@bmsce.ac.in',
+        phone: '9900223344',
+        collegeOrCompany: 'BMS College of Engineering',
+        courseId: 'course-fullstack-ts-2026',
+        courseTitle: 'Full-Stack Web Development (React 19 & Node.js)',
+        coursePrice: '₹749',
+        preferredBatch: 'Weekend Fast-Track (10:00 AM - 1:00 PM)',
+        trainingMode: 'Campus Hybrid',
+        registeredAt: new Date(Date.now() - 86400000).toISOString(),
+        status: 'CONFIRMED',
+      },
+      {
+        id: 'REG-2026-103',
+        fullName: 'Kiran Kumar',
+        email: 'kiran.k@infosys.com',
+        phone: '9123456789',
+        collegeOrCompany: 'Infosys Limited',
+        courseId: 'course-python-data-analytics',
+        courseTitle: 'Python for Data Analytics & Business Intelligence',
+        coursePrice: '₹599',
+        preferredBatch: 'Weekday Evening (6:30 PM - 8:00 PM)',
+        trainingMode: 'Live Interactive Online',
+        registeredAt: new Date().toISOString(),
+        status: 'CONFIRMED',
+      },
+    ];
+
+    for (const reg of demoRegistrations) {
+      await saveCourseRegistration(reg);
+    }
+  }
 }
 
 // --- Data Operations (CRUD) ---
@@ -919,6 +1050,10 @@ export async function findUserByEmail(email: string): Promise<any> {
 }
 
 export async function saveUser(userData: any): Promise<any> {
+  if (process.env.NODE_ENV === 'production' && !isMongoConnected) {
+    throw new Error('[Production Database Error] MongoDB Atlas is currently disconnected. Cannot save user data to ephemeral disk.');
+  }
+
   const normalizedEmail = userData.email.toLowerCase().trim();
   const passwordHash = userData.passwordHash || userData.password;
   const record = {
@@ -953,6 +1088,10 @@ export async function saveUser(userData: any): Promise<any> {
 }
 
 export async function saveEnrollment(enrData: any): Promise<any> {
+  if (process.env.NODE_ENV === 'production' && !isMongoConnected) {
+    throw new Error('[Production Database Error] MongoDB Atlas is currently disconnected. Cannot save enrollment data to ephemeral disk.');
+  }
+
   const email = enrData.userEmail.toLowerCase().trim();
   if (!memoryStore.enrollments[email]) {
     memoryStore.enrollments[email] = [];
@@ -2432,6 +2571,169 @@ export async function saveContactInquiry(inquiryData: any): Promise<any> {
   }
 
   return record;
+}
+
+/**
+ * Saves a course registration into persistent storage (MongoDB Atlas + Resilient Store)
+ */
+export async function saveCourseRegistration(regData: any): Promise<any> {
+  if (process.env.NODE_ENV === 'production' && !isMongoConnected) {
+    throw new Error('[Production Database Error] MongoDB Atlas is currently disconnected. Cannot save course registration.');
+  }
+
+  const regId = regData.id || `REG-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+  const record = {
+    ...regData,
+    id: regId,
+    registeredAt: regData.registeredAt || new Date().toISOString(),
+    status: regData.status || 'CONFIRMED',
+  };
+
+  if (!memoryStore.courseRegistrations) {
+    memoryStore.courseRegistrations = {};
+  }
+  memoryStore.courseRegistrations[regId] = record;
+  saveDiskBackup();
+
+  if (isMongoConnected && CourseRegistrationModel) {
+    try {
+      const { _id, ...cleanData } = record as any;
+      await CourseRegistrationModel.findOneAndUpdate(
+        { id: regId },
+        { $set: cleanData },
+        { upsert: true, returnDocument: 'after' }
+      );
+    } catch (e) {
+      console.warn('[MongoDB] Save course registration notice:', e);
+    }
+  }
+
+  return record;
+}
+
+/**
+ * Retrieves all registered course students from persistent storage.
+ */
+export async function getCourseRegistrations(): Promise<any[]> {
+  if (isMongoConnected && CourseRegistrationModel) {
+    try {
+      const docs = await CourseRegistrationModel.find({}).sort({ registeredAt: -1 }).lean();
+      if (docs && docs.length > 0) {
+        return docs.map((d: any) => {
+          const { _id, __v, ...rest } = d;
+          return rest;
+        });
+      }
+    } catch (e) {
+      console.warn('[MongoDB] Get course registrations error:', e);
+    }
+  }
+
+  const inMem = Object.values(memoryStore.courseRegistrations || {});
+  inMem.sort((a: any, b: any) => new Date(b.registeredAt || 0).getTime() - new Date(a.registeredAt || 0).getTime());
+  return inMem;
+}
+
+// --- Payment Functions ---
+
+/**
+ * Saves a payment record (PENDING state) to persistent storage.
+ */
+export async function savePaymentRecord(data: Partial<IPaymentDocument>): Promise<any> {
+  const payId = data.id || `PAY-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  const record = {
+    ...data,
+    id: payId,
+    currency: data.currency || 'INR',
+    status: data.status || 'PENDING',
+    createdAt: data.createdAt || new Date(),
+    updatedAt: new Date(),
+  };
+
+  if (!memoryStore.payments) memoryStore.payments = {};
+  memoryStore.payments[record.razorpayOrderId as string] = record;
+  saveDiskBackup();
+
+  if (isMongoConnected && PaymentModel) {
+    try {
+      const { _id, ...cleanData } = record as any;
+      await PaymentModel.findOneAndUpdate(
+        { razorpayOrderId: record.razorpayOrderId },
+        { $set: { ...cleanData, updatedAt: new Date() } },
+        { upsert: true, returnDocument: 'after' }
+      );
+    } catch (e) {
+      console.warn('[MongoDB] Save payment record notice:', e);
+    }
+  }
+
+  return record;
+}
+
+/**
+ * Retrieves a payment record by Razorpay order ID.
+ */
+export async function findPaymentByOrderId(razorpayOrderId: string): Promise<any | null> {
+  if (isMongoConnected && PaymentModel) {
+    try {
+      const doc = await PaymentModel.findOne({ razorpayOrderId }).lean();
+      if (doc) {
+        const { _id, __v, ...rest } = doc as any;
+        return rest;
+      }
+    } catch (e) {
+      console.warn('[MongoDB] Find payment by orderId error:', e);
+    }
+  }
+
+  return (memoryStore.payments || {})[razorpayOrderId] || null;
+}
+
+/**
+ * Finds all payments for a given userId and courseId.
+ */
+export async function findPaymentsByUserAndCourse(userId: string, courseId: string): Promise<any[]> {
+  if (isMongoConnected && PaymentModel) {
+    try {
+      const docs = await PaymentModel.find({ userId, courseId }).lean();
+      if (docs && docs.length > 0) {
+        return docs.map((d: any) => { const { _id, __v, ...rest } = d; return rest; });
+      }
+    } catch (e) {
+      console.warn('[MongoDB] Find payments by user/course error:', e);
+    }
+  }
+
+  return Object.values(memoryStore.payments || {}).filter(
+    (p: any) => p.userId === userId && p.courseId === courseId
+  );
+}
+
+/**
+ * Updates a payment record (e.g., PENDING → PAID or FAILED).
+ */
+export async function updatePaymentRecord(razorpayOrderId: string, updates: Partial<IPaymentDocument>): Promise<any | null> {
+  const existing = await findPaymentByOrderId(razorpayOrderId);
+  if (!existing) return null;
+
+  const updated = { ...existing, ...updates, updatedAt: new Date() };
+  if (!memoryStore.payments) memoryStore.payments = {};
+  memoryStore.payments[razorpayOrderId] = updated;
+  saveDiskBackup();
+
+  if (isMongoConnected && PaymentModel) {
+    try {
+      await PaymentModel.findOneAndUpdate(
+        { razorpayOrderId },
+        { $set: { ...updates, updatedAt: new Date() } },
+        { returnDocument: 'after' }
+      );
+    } catch (e) {
+      console.warn('[MongoDB] Update payment record notice:', e);
+    }
+  }
+
+  return updated;
 }
 
 export interface ReminderSettings {

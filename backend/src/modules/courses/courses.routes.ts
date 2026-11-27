@@ -1,6 +1,8 @@
 import { Router, Response } from 'express';
 import { prisma } from '../../lib/prisma.js';
 import { authenticateJWT, AuthenticatedRequest, requireRoles } from '../../middleware/auth.js';
+import { resolvePrismaUserId, resolvePrismaOrgId } from '../../lib/user-mapping.js';
+import { saveCourseRegistration, getCourseRegistrations } from '../../lib/mongodb.js';
 
 const router = Router();
 
@@ -54,11 +56,19 @@ router.get('/', async (req, res: Response) => {
 
 // GET /api/v1/courses/registrations - List all registered students (Protected: Admins & Trainers only)
 router.get('/registrations', authenticateJWT, requireRoles(['SUPER_ADMIN', 'ORG_ADMIN', 'TRAINER']), async (req, res: Response) => {
-  res.json({
-    success: true,
-    total: registrationsDb.length,
-    data: registrationsDb,
-  });
+  try {
+    const registrations = await getCourseRegistrations();
+    res.json({
+      success: true,
+      total: registrations.length,
+      data: registrations,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: { code: 'FETCH_ERROR', message: 'Failed to fetch course registrations' },
+    });
+  }
 });
 
 // GET /api/v1/courses/:id - Course full details
@@ -110,17 +120,17 @@ router.get('/:id', async (req, res: Response) => {
   }
 });
 
-// POST /api/v1/courses/:id/enroll - Enroll learner in course
+// POST /api/v1/courses/:id/enroll - Enroll learner in course (safely resolved to Prisma user ID)
 router.post('/:id/enroll', authenticateJWT, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const courseId = req.params.id;
-    const userId = req.user!.userId;
-    const organizationId = req.user!.organizationId || '';
+    const prismaUserId = await resolvePrismaUserId(req.user!);
+    const organizationId = await resolvePrismaOrgId(req.user!);
 
     // Check if already enrolled
     const existing = await prisma.enrollment.findUnique({
       where: {
-        userId_courseId: { userId, courseId },
+        userId_courseId: { userId: prismaUserId, courseId },
       },
     });
 
@@ -136,7 +146,7 @@ router.post('/:id/enroll', authenticateJWT, async (req: AuthenticatedRequest, re
     const enrollment = await prisma.enrollment.create({
       data: {
         courseId,
-        userId,
+        userId: prismaUserId,
         organizationId,
         status: 'ENROLLED',
         progress: 0,
@@ -149,6 +159,7 @@ router.post('/:id/enroll', authenticateJWT, async (req: AuthenticatedRequest, re
       message: 'Enrolled successfully',
     });
   } catch (error) {
+    console.error('[Course Enrollment Error]', error);
     res.status(500).json({
       success: false,
       error: { code: 'ENROLL_FAILED', message: 'Failed to enroll in course' },
@@ -156,68 +167,7 @@ router.post('/:id/enroll', authenticateJWT, async (req: AuthenticatedRequest, re
   }
 });
 
-// Storage for live course registrations
-interface StoredRegistration {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  collegeOrCompany: string;
-  courseId: string;
-  courseTitle: string;
-  coursePrice: string;
-  preferredBatch: string;
-  trainingMode: string;
-  registeredAt: string;
-  status: 'CONFIRMED' | 'PENDING_APPROVAL';
-}
-
-const registrationsDb: StoredRegistration[] = [
-  {
-    id: 'REG-2026-101',
-    fullName: 'Rohan Deshmukh',
-    email: 'rohan.d@pes.edu',
-    phone: '9845198451',
-    collegeOrCompany: 'PES University, Bengaluru',
-    courseId: 'course-aws-devops',
-    courseTitle: 'AWS Certified Cloud Solutions Architect & DevOps',
-    coursePrice: '₹699',
-    preferredBatch: 'Weekday Evening (7:30 PM - 9:00 PM)',
-    trainingMode: 'Live Interactive Online',
-    registeredAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-    status: 'CONFIRMED',
-  },
-  {
-    id: 'REG-2026-102',
-    fullName: 'Pooja Hegde',
-    email: 'pooja.hegde@bmsce.ac.in',
-    phone: '9900223344',
-    collegeOrCompany: 'BMS College of Engineering',
-    courseId: 'course-fullstack-ts-2026',
-    courseTitle: 'Full-Stack Web Development (React 19 & Node.js)',
-    coursePrice: '₹749',
-    preferredBatch: 'Weekend Fast-Track (10:00 AM - 1:00 PM)',
-    trainingMode: 'Campus Hybrid',
-    registeredAt: new Date(Date.now() - 86400000).toISOString(),
-    status: 'CONFIRMED',
-  },
-  {
-    id: 'REG-2026-103',
-    fullName: 'Kiran Kumar',
-    email: 'kiran.k@infosys.com',
-    phone: '9123456789',
-    collegeOrCompany: 'Infosys Limited',
-    courseId: 'course-python-data-analytics',
-    courseTitle: 'Python for Data Analytics & Business Intelligence',
-    coursePrice: '₹599',
-    preferredBatch: 'Weekday Evening (6:30 PM - 8:00 PM)',
-    trainingMode: 'Live Interactive Online',
-    registeredAt: new Date().toISOString(),
-    status: 'CONFIRMED',
-  },
-];
-
-// POST /api/v1/courses/register - Student registration for course batch
+// POST /api/v1/courses/register - Student registration for course batch (Persisted in Database)
 router.post('/register', async (req, res: Response) => {
   try {
     const { fullName, email, phone, collegeOrCompany, courseId, courseTitle, coursePrice, preferredBatch, trainingMode } = req.body;
@@ -230,33 +180,30 @@ router.post('/register', async (req, res: Response) => {
       return;
     }
 
-    const regId = `REG-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const newReg: StoredRegistration = {
-      id: regId,
-      fullName: String(fullName),
-      email: String(email),
-      phone: String(phone),
-      collegeOrCompany: String(collegeOrCompany || 'Independent Learner'),
-      courseId: String(courseId || 'course-general'),
-      courseTitle: String(courseTitle),
-      coursePrice: String(coursePrice || '₹699'),
-      preferredBatch: String(preferredBatch || 'Weekday Evening (7:30 PM - 9:00 PM)'),
-      trainingMode: String(trainingMode || 'Live Interactive Online'),
+    const newReg = await saveCourseRegistration({
+      fullName: String(fullName).trim(),
+      email: String(email).trim().toLowerCase(),
+      phone: String(phone).trim(),
+      collegeOrCompany: String(collegeOrCompany || 'Independent Learner').trim(),
+      courseId: String(courseId || 'course-general').trim(),
+      courseTitle: String(courseTitle).trim(),
+      coursePrice: String(coursePrice || '₹699').trim(),
+      preferredBatch: String(preferredBatch || 'Weekday Evening (7:30 PM - 9:00 PM)').trim(),
+      trainingMode: String(trainingMode || 'Live Interactive Online').trim(),
       registeredAt: new Date().toISOString(),
       status: 'CONFIRMED',
-    };
-
-    registrationsDb.unshift(newReg);
+    });
 
     res.status(201).json({
       success: true,
       data: newReg,
       message: 'Course registration confirmed successfully. Batch details sent to email and WhatsApp.',
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error('[Course Registration Error]', error);
     res.status(500).json({
       success: false,
-      error: { code: 'REGISTRATION_ERROR', message: 'Failed to process course registration' },
+      error: { code: 'REGISTRATION_ERROR', message: error?.message || 'Failed to process course registration' },
     });
   }
 });

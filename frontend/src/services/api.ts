@@ -282,4 +282,22 @@ export const api = {
       return `https://wa.me/917022615394?text=${text}`;
     },
   },
+
+  // ==========================================
+  // Razorpay Payment Gateway (Priority 13)
+  // ==========================================
+  payments: {
+    createOrder: (courseId: string) =>
+      api.post('/api/v1/payments/create-order', { courseId }),
+
+    verify: (data: {
+      razorpayOrderId: string;
+      razorpayPaymentId: string;
+      razorpaySignature: string;
+      courseId: string;
+    }) => api.post('/api/v1/payments/verify', data),
+
+    getStatus: (courseId: string) =>
+      api.get(`/api/v1/payments/status/${encodeURIComponent(courseId)}`),
+  },
 };

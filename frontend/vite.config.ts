@@ -9,9 +9,12 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    port: 5173,
-    host: true,
-    proxy: {
+  port: 5173,
+  host: true,
+  allowedHosts: [
+    'duration-fuzzy-south-voices.trycloudflare.com'
+  ],
+  proxy: {
       '/api': {
         target: 'http://127.0.0.1:5001',
         changeOrigin: true,
@@ -40,3 +43,5 @@ export default defineConfig({
     },
   },
 });
+
+

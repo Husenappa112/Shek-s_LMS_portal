@@ -26,7 +26,8 @@ import {
   createPasswordResetToken,
   verifyAndResetPassword,
 } from '../../lib/mongodb.js';
-import { authenticateJWT, AuthenticatedRequest, requireRoles } from '../../middleware/auth.js';
+import { authenticateJWT, AuthenticatedRequest, requireRoles, getJwtSecret } from '../../middleware/auth.js';
+import { ensurePrismaUser } from '../../lib/user-mapping.js';
 import {
   validateAndNormalizeIndianPhone,
   validateEmail,
@@ -43,7 +44,6 @@ import {
 import rateLimit from 'express-rate-limit';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'sheks_lms_super_secret_jwt_key_2026_enterprise';
 
 // Production Security Rate Limiters
 const authLimiter = rateLimit({
@@ -204,14 +204,29 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
     // 7. Retrieve user enrollments from MongoDB
     const enrollments = await getUserEnrollments(email);
 
-    // 8. Generate JWT Token
+    // 8. Ensure corresponding record in Prisma SQLite (safe multi-tenant mapping)
+    const prismaUser = await ensurePrismaUser({
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      organizationName: user.organizationName,
+      department: user.department,
+      branch: user.branch,
+      avatarUrl: user.avatarUrl,
+    });
+
+    // 9. Generate JWT Token with both MongoDB and Prisma IDs
     const tokenPayload = {
-      userId: user.id,
+      userId: user.id, // Preserved MongoDB user ID (user-...)
+      mongoUserId: user.id,
+      prismaUserId: prismaUser ? prismaUser.id : user.id,
       email: user.email,
       role: user.role,
       organizationId: user.organizationName || 'org-sheks',
+      prismaOrgId: prismaUser?.organizationId || null,
     };
-    const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign(tokenPayload, getJwtSecret(), { expiresIn: '7d' });
 
     res.json({
       success: true,
@@ -382,6 +397,18 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
           : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
     });
 
+    // Auto-provision user in Prisma SQLite for seamless course & learning feature compatibility
+    await ensurePrismaUser({
+      email: normalizedEmail,
+      firstName,
+      lastName,
+      role,
+      organizationName,
+      department,
+      branch,
+      avatarUrl: newUser.avatarUrl,
+    });
+
     // Generate 6-digit OTP and companion token
     const otpResult = await generateEmailOtp(normalizedEmail);
     const tokenResult = await createEmailVerificationToken(normalizedEmail);
@@ -502,18 +529,37 @@ router.post('/verify-email', async (req: Request, res: Response) => {
     }
 
     const verifiedUser = result.email ? await findUserByEmail(result.email) : null;
+    let prismaUser = null;
+    if (verifiedUser) {
+      prismaUser = await ensurePrismaUser({
+        email: verifiedUser.email,
+        firstName: verifiedUser.firstName,
+        lastName: verifiedUser.lastName,
+        role: verifiedUser.role,
+        organizationName: verifiedUser.organizationName,
+        department: verifiedUser.department,
+        branch: verifiedUser.branch,
+        avatarUrl: verifiedUser.avatarUrl,
+      });
+    }
+
     const token = verifiedUser
       ? jwt.sign(
           {
             userId: verifiedUser.id,
+            mongoUserId: verifiedUser.id,
+            prismaUserId: prismaUser ? prismaUser.id : verifiedUser.id,
             email: verifiedUser.email,
             role: verifiedUser.role,
             organizationId: verifiedUser.organizationName || 'org-sheks',
+            prismaOrgId: prismaUser?.organizationId || null,
           },
-          JWT_SECRET,
+          getJwtSecret(),
           { expiresIn: '7d' }
         )
       : undefined;
+
+    const enrollments = verifiedUser ? await getUserEnrollments(verifiedUser.email) : [];
 
     res.json({
       success: true,
@@ -536,6 +582,7 @@ router.post('/verify-email', async (req: Request, res: Response) => {
             }
           : undefined,
         isEmailVerified: true,
+        enrollments,
       },
     });
   } catch (error: any) {
@@ -647,18 +694,37 @@ router.post('/verify-otp', authLimiter, async (req: Request, res: Response) => {
     }
 
     const verifiedUser = result.user || (await findUserByEmail(email));
+    let prismaUser = null;
+    if (verifiedUser) {
+      prismaUser = await ensurePrismaUser({
+        email: verifiedUser.email,
+        firstName: verifiedUser.firstName,
+        lastName: verifiedUser.lastName,
+        role: verifiedUser.role,
+        organizationName: verifiedUser.organizationName,
+        department: verifiedUser.department,
+        branch: verifiedUser.branch,
+        avatarUrl: verifiedUser.avatarUrl,
+      });
+    }
+
     const token = verifiedUser
       ? jwt.sign(
           {
             userId: verifiedUser.id,
+            mongoUserId: verifiedUser.id,
+            prismaUserId: prismaUser ? prismaUser.id : verifiedUser.id,
             email: verifiedUser.email,
             role: verifiedUser.role,
             organizationId: verifiedUser.organizationName || 'org-sheks',
+            prismaOrgId: prismaUser?.organizationId || null,
           },
-          JWT_SECRET,
+          getJwtSecret(),
           { expiresIn: '7d' }
         )
       : undefined;
+
+    const enrollments = verifiedUser ? await getUserEnrollments(verifiedUser.email) : [];
 
     res.json({
       success: true,
@@ -681,6 +747,7 @@ router.post('/verify-otp', authLimiter, async (req: Request, res: Response) => {
           : undefined,
         email: verifiedUser?.email || email,
         isEmailVerified: true,
+        enrollments,
       },
     });
   } catch (error: any) {

@@ -7,6 +7,8 @@ import {
   findUserByEmail,
   findUserById,
   enrollStudentInCourse,
+  findCourseById,
+  findPaymentsByUserAndCourse,
 } from '../../lib/mongodb.js';
 import { authenticateJWT, AuthenticatedRequest } from '../../middleware/auth.js';
 
@@ -68,6 +70,41 @@ router.post('/enroll', async (req: AuthenticatedRequest, res: Response) => {
       });
       return;
     }
+
+    // ── Payment gate for paid courses ──────────────────────────────────────────
+    // Admins and trainers bypass the payment gate (they can enroll students manually)
+    const callerRole = req.user?.role;
+    const isAdmin = callerRole === 'SUPER_ADMIN' || callerRole === 'ORG_ADMIN' || callerRole === 'TRAINER';
+
+    if (!isAdmin) {
+      try {
+        const course = await findCourseById(courseId);
+        if (course && course.price) {
+          const priceStr = String(course.price).replace(/[^\d.]/g, '').trim();
+          const priceAmount = priceStr ? parseFloat(priceStr) : 0;
+          if (priceAmount > 0) {
+            // Paid course — verify that a completed payment exists
+            const userId = req.user!.userId;
+            const paidPayments = await findPaymentsByUserAndCourse(userId, courseId);
+            const hasPaid = paidPayments.some((p: any) => p.status === 'PAID');
+            if (!hasPaid) {
+              res.status(402).json({
+                success: false,
+                error: {
+                  code: 'PAYMENT_REQUIRED',
+                  message: 'Please complete payment to enroll in this course.',
+                },
+              });
+              return;
+            }
+          }
+        }
+      } catch (paymentCheckErr: any) {
+        console.warn('[Student Routes] Payment gate check error (non-fatal):', paymentCheckErr?.message);
+        // On error, allow enrollment to proceed (fail open to avoid blocking legitimate users)
+      }
+    }
+    // ──────────────────────────────────────────────────────────────────────────
 
     const result = await enrollStudentInCourse(identifier, courseId, courseTitle);
 

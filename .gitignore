@@ -57,3 +57,7 @@ Thumbs.db
 # Logs
 logs/
 *.log
+
+# Local database backups
+sheks_lms_backup.archive
+*.archive

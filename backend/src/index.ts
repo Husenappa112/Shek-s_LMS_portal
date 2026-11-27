@@ -3,10 +3,11 @@ import dns from 'dns';
 try {
   dns.setDefaultResultOrder('ipv4first');
 } catch {}
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import rateLimit from 'express-rate-limit';
 
 import authRouter from './modules/auth/auth.routes.js';
 import coursesRouter from './modules/courses/courses.routes.js';
@@ -16,6 +17,7 @@ import aiRouter from './modules/ai/ai.routes.js';
 import adminRouter from './modules/admin/admin.routes.js';
 import contactRouter from './modules/contact/contact.routes.js';
 import remindersRouter from './modules/learner/reminders.routes.js';
+import paymentsRouter from './modules/payments/payment.routes.js';
 import { connectMongoDB, isConnected } from './lib/mongodb.js';
 
 const app = express();
@@ -28,7 +30,7 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
 }));
 
-const allowedOrigins = [
+const defaultAllowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:5001',
@@ -43,11 +45,40 @@ const allowedOrigins = [
   'https://www.shekslms.com',
 ];
 
+// Normalize and dynamically incorporate environment origins (CLIENT_URL, FRONTEND_URL)
+function getNormalizedEnvOrigins(): string[] {
+  const envVars = [process.env.CLIENT_URL, process.env.FRONTEND_URL];
+  const origins: string[] = [];
+
+  for (const envVal of envVars) {
+    if (!envVal || typeof envVal !== 'string') continue;
+    // Support comma-separated origins if specified
+    const parts = envVal.split(',');
+    for (const part of parts) {
+      const trimmed = part.trim().replace(/\/+$/, '');
+      if (trimmed && (trimmed.startsWith('http://') || trimmed.startsWith('https://'))) {
+        origins.push(trimmed);
+      }
+    }
+  }
+
+  return origins;
+}
+
+const allowedOrigins = Array.from(new Set([...defaultAllowedOrigins, ...getNormalizedEnvOrigins()]));
+
 app.use(
   cors({
     origin: (origin, callback) => {
+      const normalizedOrigin = origin ? origin.trim().replace(/\/+$/, '') : origin;
       // Allow requests with no origin (mobile apps, curl, postman) or matching allowed origins
-      if (!origin || allowedOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        (normalizedOrigin && allowedOrigins.includes(normalizedOrigin)) ||
+        origin.startsWith('http://localhost:') ||
+        origin.startsWith('http://127.0.0.1:')
+      ) {
         callback(null, true);
       } else if (process.env.NODE_ENV !== 'production') {
         callback(null, true); // Permissive in dev to avoid blocking valid preview clients
@@ -62,11 +93,36 @@ app.use(
 );
 
 app.use(express.json({ limit: '10mb' }));
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-// Connect to MongoDB
+// Rate limiting for API & Authentication endpoints
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests, please try again later.' } },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: { code: 'AUTH_RATE_LIMITED', message: 'Too many authentication attempts, please try again later.' } },
+});
+
+app.use('/api', apiLimiter);
+app.use('/api/v1/auth', authLimiter);
+app.use('/api/auth', authLimiter);
+
+// Connect to MongoDB (fail fast in production so ephemeral fallback is never used)
 connectMongoDB().catch((err) => {
-  console.warn('[MongoDB Initialization Notice]', err?.message || err);
+  console.error('[MongoDB Initialization Error]', err?.message || err);
+  if (process.env.NODE_ENV === 'production') {
+    console.error('[CRITICAL] Halting server startup because production MongoDB connection failed.');
+    process.exit(1);
+  }
 });
 
 // Health check endpoint
@@ -101,6 +157,39 @@ app.use('/api/v1/student', studentRouter);
 app.use('/api/v1/ai', aiRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/v1/admin', adminRouter);
+app.use('/api/v1/payments', paymentsRouter);
+app.use('/api/payments', paymentsRouter);
+
+// 404 handler for unknown API routes
+app.use('/api', (req: Request, res: Response) => {
+  res.status(404).json({
+    success: false,
+    error: {
+      code: 'NOT_FOUND',
+      message: `API endpoint ${req.method} ${req.originalUrl} not found`,
+    },
+  });
+});
+
+// Centralized error handler (prevents leaking stack traces in production)
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+  const isCorsError = err?.message?.includes('CORS access denied');
+  const statusCode = isCorsError ? 403 : err?.status || err?.statusCode || 500;
+  const code = isCorsError ? 'CORS_FORBIDDEN' : err?.code || 'INTERNAL_SERVER_ERROR';
+  const message =
+    process.env.NODE_ENV === 'production' && statusCode >= 500
+      ? 'An unexpected internal server error occurred.'
+      : err?.message || 'Internal server error';
+
+  if (statusCode >= 500) {
+    console.error(`[API Error] ${req.method} ${req.originalUrl}:`, err?.message || err);
+  }
+
+  res.status(statusCode).json({
+    success: false,
+    error: { code, message },
+  });
+});
 
 const server = app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`[SHEK'sLMS] API running on http://127.0.0.1:${PORT}`);

@@ -95,6 +95,8 @@ interface AppContextType {
   registrations: CourseRegistration[];
   addRegistration: (reg: Omit<CourseRegistration, 'id' | 'registeredAt' | 'status'>) => Promise<CourseRegistration>;
   enrollments: Enrollment[];
+  setEnrollments: React.Dispatch<React.SetStateAction<Enrollment[]>>;
+  syncUserEnrollments: (email?: string, tokenOverride?: string | null) => Promise<void>;
   gamification: GamificationProfile;
   interviews: InterviewSchedule[];
   exams: ScheduledExam[];
@@ -473,6 +475,68 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
+  // Asynchronously synchronize user enrollments with MongoDB
+  const syncEnrollmentsFromBackend = async (email?: string, tokenOverride?: string | null) => {
+    const targetEmail = (email || currentUser?.email || '').toLowerCase().trim();
+    if (!targetEmail) return;
+
+    try {
+      const token = tokenOverride || (typeof localStorage !== 'undefined' ? (localStorage.getItem('sheks_lms_token') || localStorage.getItem('sheks_auth_token')) : null);
+      const res = await fetch(`${API_BASE_URL}/api/student/dashboard?email=${encodeURIComponent(targetEmail)}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'x-user-email': targetEmail,
+        },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json?.success && Array.isArray(json?.data?.enrollments) && json.data.enrollments.length > 0) {
+        const mapped: Enrollment[] = json.data.enrollments.map((dbEnr: any) => {
+          const matchedCourse = courses.find((c) => c.id === dbEnr.courseId) || dbEnr.course || {
+            id: dbEnr.courseId,
+            title: dbEnr.courseTitle || dbEnr.courseId,
+            category: 'Engineering & Technology',
+            level: 'Intermediate',
+            durationMinutes: 120,
+            price: '₹599 (Subsidized)',
+            instructor: 'Shekanna H',
+            description: dbEnr.courseTitle || 'Industrial training program',
+            thumbnailUrl: '/assets/sheks-logo.jpg',
+            modules: [],
+          };
+          return {
+            id: dbEnr.id || `enr-${dbEnr.courseId}`,
+            courseId: dbEnr.courseId,
+            course: matchedCourse,
+            progress: dbEnr.progress ?? 0,
+            status: dbEnr.status || (dbEnr.progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'),
+            completedLessons: dbEnr.completedLessons || [],
+            lastAccessedLessonId: dbEnr.completedLessons?.[0],
+          };
+        });
+
+        setEnrollments((prev) => {
+          const merged = [...mapped];
+          prev.forEach((p) => {
+            const idx = merged.findIndex((m) => m.courseId === p.courseId);
+            if (idx >= 0 && (p.progress || 0) > (merged[idx].progress || 0)) {
+              merged[idx] = p;
+            } else if (idx < 0) {
+              merged.push(p);
+            }
+          });
+          try {
+            localStorage.setItem(`sheks_lms_enrollments_${targetEmail}`, JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
+      }
+    } catch (err) {
+      console.warn('[Sync Enrollments Warning]', err);
+    }
+  };
+
   // Browser Back/Forward (popstate) & Session Persistence initialization
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -484,9 +548,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (savedUserStr) {
         const savedUser = JSON.parse(savedUserStr);
         if (savedUser && savedUser.email) {
+          const userEmail = savedUser.email.toLowerCase().trim();
           setCurrentUser(savedUser);
           setCurrentRole(savedUser.role || 'LEARNER');
           setIsLoggedIn(true);
+
+          // Restore cached enrollments immediately to prevent empty state flicker
+          const cachedKey = `sheks_lms_enrollments_${userEmail}`;
+          const cachedRaw = localStorage.getItem(cachedKey);
+          if (cachedRaw) {
+            try {
+              const parsed = JSON.parse(cachedRaw);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                setEnrollments(parsed);
+              }
+            } catch {}
+          }
+
+          // Asynchronously revalidate and refresh enrollments from MongoDB
+          syncEnrollmentsFromBackend(userEmail, token);
         }
       }
     } catch (e) {
@@ -520,6 +600,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Synchronize enrollments whenever currentUser changes or user logs in
+  useEffect(() => {
+    if (!isLoggedIn || !currentUser?.email) return;
+    const userEmail = currentUser.email.toLowerCase().trim();
+    if (enrollments.length === 0) {
+      const cachedKey = `sheks_lms_enrollments_${userEmail}`;
+      const cachedRaw = localStorage.getItem(cachedKey);
+      if (cachedRaw) {
+        try {
+          const parsed = JSON.parse(cachedRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setEnrollments(parsed);
+          }
+        } catch {}
+      }
+    }
+    syncEnrollmentsFromBackend(userEmail);
+  }, [currentUser?.email, isLoggedIn]);
+
   const navigateToLearnerPortal = (tab: PortalSubTab = 'overview') => {
     if (!isLoggedIn) {
       setActiveNavTab('login');
@@ -533,63 +632,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const switchRole = async (role: UserRole) => {
     setCurrentRole(role);
     const demoUser = DEMO_USERS[role] || null;
-    setCurrentUser(demoUser);
+    if (!currentUser || currentUser.role !== role) {
+      if (!currentUser) setCurrentUser(demoUser);
+    }
     setIsLoggedIn(true);
     setActiveCoursePlayerId(null);
     setActiveNavTab('portal');
 
     if (role === 'LEARNER') {
-      const email = demoUser.email || 'shekannah2003@gmail.com';
-      const cachedKey = `sheks_lms_enrollments_${email}`;
-      let cached: Enrollment[] = [];
-      try {
-        const raw = localStorage.getItem(cachedKey);
-        if (raw) cached = JSON.parse(raw);
-      } catch {}
-
-      if (cached.length > 0) {
-        setEnrollments(cached);
-      }
-
-      try {
-        const token = localStorage.getItem('sheks_lms_token');
-        const res = await fetch(`${API_BASE_URL}/api/student/dashboard?email=${encodeURIComponent(email)}`, {
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-        });
-        const json = await res.json();
-        if (json?.success && Array.isArray(json?.data?.enrollments)) {
-          const mapped: Enrollment[] = json.data.enrollments.map((dbEnr: any) => {
-            const matchedCourse = courses.find((c) => c.id === dbEnr.courseId) || dbEnr.course;
-            return {
-              id: dbEnr.id || `enr-${Date.now()}`,
-              courseId: dbEnr.courseId,
-              course: matchedCourse,
-              progress: dbEnr.progress || 0,
-              status: dbEnr.status || (dbEnr.progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'),
-              completedLessons: dbEnr.completedLessons || [],
-              lastAccessedLessonId: dbEnr.completedLessons?.[0],
-            };
-          });
-
-          // Merge with cache preserving highest progress
-          cached.forEach((c) => {
-            const idx = mapped.findIndex((m) => m.courseId === c.courseId);
-            if (idx >= 0 && (c.progress || 0) > (mapped[idx].progress || 0)) {
-              mapped[idx] = c;
-            } else if (idx < 0) {
-              mapped.push(c);
-            }
-          });
-
-          setEnrollments(mapped);
-          try {
-            localStorage.setItem(cachedKey, JSON.stringify(mapped));
-          } catch {}
-        }
-      } catch {}
+      const email = (currentUser?.email || demoUser?.email || 'shekannah2003@gmail.com').toLowerCase().trim();
+      await syncEnrollmentsFromBackend(email);
     }
   };
 
@@ -653,11 +705,58 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         localStorage.setItem('sheks_lms_token', data.data.token);
       }
       if (data.data?.user) {
+        const verifiedEmail = data.data.user.email.toLowerCase().trim();
         localStorage.setItem('sheks_lms_user', JSON.stringify(data.data.user));
         setCurrentUser(data.data.user);
         setCurrentRole(data.data.user.role || 'LEARNER');
         setIsLoggedIn(true);
         setActiveCoursePlayerId(null);
+
+        // Process enrollments returned directly from verify-otp
+        if (Array.isArray(data.data?.enrollments) && data.data.enrollments.length > 0) {
+          const mapped: Enrollment[] = data.data.enrollments.map((dbEnr: any) => {
+            const matchedCourse = courses.find((c) => c.id === dbEnr.courseId) || dbEnr.course || {
+              id: dbEnr.courseId,
+              title: dbEnr.courseTitle || dbEnr.courseId,
+              category: 'Engineering & Technology',
+              level: 'Intermediate',
+              durationMinutes: 120,
+              price: '₹599 (Subsidized)',
+              instructor: 'Shekanna H',
+              description: dbEnr.courseTitle || 'Industrial training program',
+              thumbnailUrl: '/assets/sheks-logo.jpg',
+              modules: [],
+            };
+            return {
+              id: dbEnr.id || `enr-${dbEnr.courseId}`,
+              courseId: dbEnr.courseId,
+              course: matchedCourse,
+              progress: dbEnr.progress ?? 0,
+              status: dbEnr.status || (dbEnr.progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'),
+              completedLessons: dbEnr.completedLessons || [],
+              lastAccessedLessonId: dbEnr.completedLessons?.[0],
+            };
+          });
+          setEnrollments(mapped);
+          try {
+            localStorage.setItem(`sheks_lms_enrollments_${verifiedEmail}`, JSON.stringify(mapped));
+          } catch {}
+        } else {
+          // Check local cache
+          const cachedKey = `sheks_lms_enrollments_${verifiedEmail}`;
+          const cachedRaw = localStorage.getItem(cachedKey);
+          if (cachedRaw) {
+            try {
+              const parsed = JSON.parse(cachedRaw);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                setEnrollments(parsed);
+              }
+            } catch {}
+          }
+        }
+
+        // Always sync with latest MongoDB student telemetry
+        syncEnrollmentsFromBackend(verifiedEmail, data.data?.token);
       }
 
       return { success: true, message: data.message, data: data.data };
@@ -702,11 +801,43 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         localStorage.setItem('sheks_lms_token', data.data.token);
       }
       if (data.data?.user) {
+        const verifiedEmail = data.data.user.email.toLowerCase().trim();
         localStorage.setItem('sheks_lms_user', JSON.stringify(data.data.user));
         setCurrentUser(data.data.user);
         setCurrentRole(data.data.user.role || 'LEARNER');
         setIsLoggedIn(true);
         setActiveCoursePlayerId(null);
+
+        if (Array.isArray(data.data?.enrollments) && data.data.enrollments.length > 0) {
+          const mapped: Enrollment[] = data.data.enrollments.map((dbEnr: any) => {
+            const matchedCourse = courses.find((c) => c.id === dbEnr.courseId) || dbEnr.course || {
+              id: dbEnr.courseId,
+              title: dbEnr.courseTitle || dbEnr.courseId,
+              category: 'Engineering & Technology',
+              level: 'Intermediate',
+              durationMinutes: 120,
+              price: '₹599 (Subsidized)',
+              instructor: 'Shekanna H',
+              description: dbEnr.courseTitle || 'Industrial training program',
+              thumbnailUrl: '/assets/sheks-logo.jpg',
+              modules: [],
+            };
+            return {
+              id: dbEnr.id || `enr-${dbEnr.courseId}`,
+              courseId: dbEnr.courseId,
+              course: matchedCourse,
+              progress: dbEnr.progress ?? 0,
+              status: dbEnr.status || (dbEnr.progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'),
+              completedLessons: dbEnr.completedLessons || [],
+              lastAccessedLessonId: dbEnr.completedLessons?.[0],
+            };
+          });
+          setEnrollments(mapped);
+          try {
+            localStorage.setItem(`sheks_lms_enrollments_${verifiedEmail}`, JSON.stringify(mapped));
+          } catch {}
+        }
+        syncEnrollmentsFromBackend(verifiedEmail, data.data?.token);
       }
       return { success: true, message: data.message, data: data.data };
     } catch (err: any) {
@@ -1208,6 +1339,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         registrations,
         addRegistration,
         enrollments,
+        setEnrollments,
+        syncUserEnrollments: syncEnrollmentsFromBackend,
         gamification,
         interviews,
         exams,

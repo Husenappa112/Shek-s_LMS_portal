@@ -1,13 +1,14 @@
 import { Router, Response } from 'express';
 import { prisma } from '../../lib/prisma.js';
 import { authenticateJWT, AuthenticatedRequest } from '../../middleware/auth.js';
+import { resolvePrismaUserId } from '../../lib/user-mapping.js';
 
 const router = Router();
 
 // GET /api/v1/learners/enrolled - Get learner's enrolled courses with progress
 router.get('/enrolled', authenticateJWT, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const userId = req.user!.userId;
+    const userId = await resolvePrismaUserId(req.user!);
     const enrollments = await prisma.enrollment.findMany({
       where: { userId },
       include: {
@@ -34,6 +35,7 @@ router.get('/enrolled', authenticateJWT, async (req: AuthenticatedRequest, res: 
       data: enrollments,
     });
   } catch (error) {
+    console.error('[Learner Enrolled Error]', error);
     res.status(500).json({
       success: false,
       error: { code: 'FETCH_ERROR', message: 'Failed to fetch enrollments' },
@@ -45,7 +47,7 @@ router.get('/enrolled', authenticateJWT, async (req: AuthenticatedRequest, res: 
 router.post('/lessons/:id/progress', authenticateJWT, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const lessonId = req.params.id;
-    const userId = req.user!.userId;
+    const userId = await resolvePrismaUserId(req.user!);
     const { timeSpentSeconds = 60, lastPositionSeconds = 0, isCompleted = true } = req.body;
 
     const lesson = await prisma.lesson.findUnique({
@@ -193,7 +195,7 @@ router.get('/assessments/:id', authenticateJWT, async (req, res: Response) => {
 router.post('/assessments/:id/submit', authenticateJWT, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const assessmentId = req.params.id;
-    const userId = req.user!.userId;
+    const userId = await resolvePrismaUserId(req.user!);
     const { answers } = req.body; // Map: { [questionId: string]: string (selectedOptionId) }
 
     const assessment = await prisma.assessment.findUnique({
@@ -260,6 +262,7 @@ router.post('/assessments/:id/submit', authenticateJWT, async (req: Authenticate
       message: passed ? 'Congratulations! You passed the assessment.' : 'You did not meet the passing score.',
     });
   } catch (error) {
+    console.error('[Grading error]', error);
     res.status(500).json({ success: false, error: { code: 'GRADING_FAILED', message: 'Failed to grade assessment' } });
   }
 });
